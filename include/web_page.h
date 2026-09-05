@@ -14,7 +14,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ARK-BOT Action Commander | v2.0.0</title>
+  <title>ARK-BOT Action Commander | v2.0.1</title>
   <style>
     :root {
       --bg: #070a0f;
@@ -210,7 +210,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       <img src=")rawliteral" ARK_LOGO_SRC R"rawliteral(" class="brand-logo" alt="ARK-BOT Logo" onclick="location.href='/'">
       <div class="title">
         <h1>ARK-BOT</h1>
-        <p>Cyber Motion Commander (v2.0.0)</p>
+        <p>Cyber Motion Commander (v2.0.1)</p>
       </div>
     </div>
 
@@ -636,7 +636,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.1</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>
@@ -2047,7 +2047,7 @@ const char CALIB_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.1</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>
@@ -3231,12 +3231,12 @@ const char GYRO_HTML[] PROGMEM = R"rawliteral(
                 <span class="slider-label">Max Compensation Limit (Max ΔZ)</span>
                 <span class="slider-desc">Maximum leg vertical stroke offset (± mm)</span>
               </div>
-              <span class="slider-badge" id="valMaxDz">35.0</span>
+              <span class="slider-badge" id="valMaxDz">80.0</span>
             </div>
             <div class="range-wrap">
               <span class="range-lim">5 mm</span>
-              <input type="range" id="rangeMaxDz" min="5" max="45" step="1" value="35" oninput="onSliderChange()">
-              <span class="range-lim">45 mm</span>
+              <input type="range" id="rangeMaxDz" min="5" max="100" step="1" value="80" oninput="onSliderChange()">
+              <span class="range-lim">100 mm</span>
             </div>
           </div>
 
@@ -3492,7 +3492,7 @@ const char GYRO_HTML[] PROGMEM = R"rawliteral(
               activeStatusPill.style.color = 'var(--red)';
             }
 
-            const maxDz = parseFloat(document.getElementById('rangeMaxDz').value) || 35.0;
+            const maxDz = parseFloat(document.getElementById('rangeMaxDz').value) || 80.0;
             updateLegMeters(data.stabilize.dz, maxDz);
           }
         }
@@ -3569,13 +3569,13 @@ const char GYRO_HTML[] PROGMEM = R"rawliteral(
 
     function applyPreset(type) {
       if (type === 'dynamic') {
-        setSliders(2.00, 2.20, 0.050, 40.0, 0.15, 0.40);
+        setSliders(2.00, 2.20, 0.050, 80.0, 0.15, 0.40);
         showToast('⚡ Applied Dynamic Preset');
       } else if (type === 'balanced') {
-        setSliders(1.30, 1.60, 0.035, 35.0, 0.25, 0.28);
+        setSliders(1.30, 1.60, 0.035, 80.0, 0.25, 0.28);
         showToast('⚖️ Applied Balanced Preset');
       } else if (type === 'smooth') {
-        setSliders(0.80, 1.00, 0.020, 25.0, 0.40, 0.15);
+        setSliders(0.80, 1.00, 0.020, 50.0, 0.40, 0.15);
         showToast('🌿 Applied Smooth Preset');
       }
       onSliderChange();
@@ -3992,7 +3992,7 @@ const char SETUP_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.1</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>
@@ -4407,7 +4407,7 @@ const char UPDATE_HTML[] PROGMEM = R"rawliteral(
       <img src=")rawliteral" ARK_LOGO_SRC R"rawliteral(" class="brand-logo" alt="ARK-BOT Logo" onclick="location.href='/'">
       <div class="title">
         <h1>ARK-BOT</h1>
-        <p>Firmware OTA Manager (v2.0.0)</p>
+        <p>Firmware OTA Manager (v2.0.1)</p>
       </div>
     </div>
 
@@ -4508,7 +4508,7 @@ const char UPDATE_HTML[] PROGMEM = R"rawliteral(
         </tr>
         <tr>
           <td>Current Version</td>
-          <td style="color:var(--cyan);">v2.0.0</td>
+          <td style="color:var(--cyan);">v2.0.1</td>
         </tr>
         <tr>
           <td>Hardware MCU</td>
@@ -4556,7 +4556,7 @@ const char UPDATE_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.1</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>

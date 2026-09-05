@@ -163,7 +163,7 @@ class GyroPanel(QWidget):
         columns_grid.addWidget(self.slider_kd[0], 2, 0)
 
         # Col 1: Filters & Limits
-        self.slider_max_dz, self.val_max_dz = self._create_slider("Max Compensation Limit (ΔZ)", 5, 45, 35, 1.0, "mm")
+        self.slider_max_dz, self.val_max_dz = self._create_slider("Max Compensation Limit (ΔZ)", 5, 100, 80, 1.0, "mm")
         self.slider_db, self.val_db = self._create_slider("Deadband Vibration Filter", 0, 150, 25, 100.0, "°")
         self.slider_alpha, self.val_alpha = self._create_slider("EMA Smoothing Alpha (α)", 5, 60, 28, 100.0, "")
 
@@ -270,21 +270,21 @@ class GyroPanel(QWidget):
             self.slider_kp_p[1].setValue(200)
             self.slider_kp_r[1].setValue(220)
             self.slider_kd[1].setValue(50)
-            self.slider_max_dz[1].setValue(40)
+            self.slider_max_dz[1].setValue(80)
             self.slider_db[1].setValue(15)
             self.slider_alpha[1].setValue(40)
         elif ptype == "balanced":
             self.slider_kp_p[1].setValue(130)
             self.slider_kp_r[1].setValue(160)
             self.slider_kd[1].setValue(35)
-            self.slider_max_dz[1].setValue(35)
+            self.slider_max_dz[1].setValue(80)
             self.slider_db[1].setValue(25)
             self.slider_alpha[1].setValue(28)
         elif ptype == "smooth":
             self.slider_kp_p[1].setValue(80)
             self.slider_kp_r[1].setValue(100)
             self.slider_kd[1].setValue(20)
-            self.slider_max_dz[1].setValue(25)
+            self.slider_max_dz[1].setValue(50)
             self.slider_db[1].setValue(40)
             self.slider_alpha[1].setValue(15)
         self._updating = False

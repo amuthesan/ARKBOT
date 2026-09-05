@@ -4,6 +4,13 @@ All notable changes to the **ARK-BOT** project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.0.1] - 2026-09-05
+
+### Changed
+- **Increased Active Horizon Max Compensation Limit to 80mm**:
+  - Expanded `STABILIZATION_MAX_DZ` from $35\text{mm}$ to $80\text{mm}$ ($\pm 80\text{mm}$ vertical leg stroke authority) for aggressive slope and uneven terrain leveling.
+  - Updated WebUI Artificial Horizon & IMU Telemetry (`/gyro`) and Python Companion GUI sliders with $5\text{mm} - 100\text{mm}$ range and $80\text{mm}$ default preset.
+
 ## [v2.0.0] - 2026-09-05
 
 ### Added

@@ -8,9 +8,10 @@ This directory stores compiled release binary files (`.bin`) for each version of
 
 ```
 firmware_builds/
-├── v2.0.0/
+├── v2.0.1/
 │   ├── firmware.bin          # OTA update binary (upload via http://arkbot.local/update)
 │   └── firmware.factory.bin  # Factory flashing binary (includes bootloader, partitions, and app)
+├── v2.0.0/
 ├── v1.0.6/
 ├── v1.0.5/
 ├── v1.0.4/
