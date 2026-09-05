@@ -583,7 +583,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
           <span class="g-icon">💃</span>
           <div class="g-info">
             <div>Hula Hoop Dance</div>
-            <div class="g-sub">3D Body Roll Gyration</div>
+            <div class="g-sub">3D Orbital Pelvic Roll</div>
           </div>
         </button>
 
@@ -592,6 +592,22 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
           <div class="g-info">
             <div>Twist & Shimmy</div>
             <div class="g-sub">Hip Twist & Paw Tap</div>
+          </div>
+        </button>
+
+        <button class="btn-gesture btn-moonwalk" style="border-left-color: #38bdf8;" onclick="sendAction('dance_moonwalk', 3)">
+          <span class="g-icon">👟</span>
+          <div class="g-info">
+            <div>Moonwalk Glide</div>
+            <div class="g-sub">Weight Shift & Slide</div>
+          </div>
+        </button>
+
+        <button class="btn-gesture btn-wave-dance" style="border-left-color: #f59e0b;" onclick="sendAction('dance_body_wave', 3)">
+          <span class="g-icon">🌊</span>
+          <div class="g-info">
+            <div>Body Wave & Pushup</div>
+            <div class="g-sub">Spinal Ripple & Flex</div>
           </div>
         </button>
       </div>
@@ -1328,8 +1344,10 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       { val: 'turn_180_right', name: '180° Turn Right' },
       { val: 'hand_shake', name: 'Hand Shake' },
       { val: 'hand_wave', name: 'Hand Wave' },
-      { val: 'dance_hula', name: '💃 Hula Hoop Dance (3D Body Roll)' },
+      { val: 'dance_hula', name: '💃 Hula Hoop (3D Orbital Roll)' },
       { val: 'dance_twist', name: '🕺 Twist & Shimmy Dance' },
+      { val: 'dance_moonwalk', name: '👟 Cyber Moonwalk Glide' },
+      { val: 'dance_body_wave', name: '🌊 Body Wave & Pushups' },
       { val: 'none', name: '-- None / Disabled --' }
     ];
 
@@ -1634,7 +1652,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
         sendAction(act, 8);
       } else if (act === 'hand_shake' || act === 'hand_wave') {
         sendAction(act, 2);
-      } else if (act === 'dance_hula' || act === 'dance_twist') {
+      } else if (act === 'dance_hula' || act === 'dance_twist' || act === 'dance_moonwalk' || act === 'dance_body_wave') {
         sendAction(act, 3);
       } else if (act === 'sit') {
         sendAction('sit', 0);

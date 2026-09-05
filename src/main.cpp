@@ -168,6 +168,8 @@ void hand_wave(int i);
 void hand_shake(int i);
 void dance_hula(int cycles);
 void dance_twist(int cycles);
+void dance_moonwalk(int cycles);
+void dance_body_wave(int cycles);
 void executeAction(const String& act, int steps, float spd);
 void parseSerialCommand(const String& cmd);
 void calibrateAllServos(bool sequential);
@@ -1183,10 +1185,10 @@ void dance_hula(int cycles) {
     if (!is_stand()) stand();
     currentMode = "DANCE HULA";
 
-    // Symmetric base stance with center body lifted up
+    // Symmetric neutral base coordinates for all 4 legs
     float base_x = x_default;
     float base_y = y_start + (y_step / 2.0f);
-    float base_z = -105.0f;
+    float base_z = -105.0f; // Center body elevated
 
     move_speed = stand_seat_speed;
     for (int leg = 0; leg < 4; leg++) {
@@ -1194,36 +1196,53 @@ void dance_hula(int cycles) {
     }
     wait_all_reach();
 
-    // Amplitude parameters for 3D circular hula hoop body roll
-    const float amp_x  = 22.0f;  // Lateral sway (left/right)
-    const float amp_y  = 22.0f;  // Longitudinal sway (front/back)
-    const float amp_zp = 15.0f;  // Pitch tilt wave
-    const float amp_zr = 18.0f;  // Roll tilt wave
-    const int STEPS_PER_REV = 16;
+    // 32 waypoints per revolution with 2*omega vertical pelvic harmonic bounce
+    const int STEPS_PER_REV = 32;
+    const float max_amp_x  = 26.0f; // Lateral sway (left/right)
+    const float max_amp_y  = 26.0f; // Longitudinal sway (front/back)
+    const float max_amp_zp = 18.0f; // Pitch wave (front/rear tilt)
+    const float max_amp_zr = 22.0f; // Roll wave (side tilt)
+    const float max_amp_zb = 6.0f;  // 2*omega vertical pelvic bounce
     
     float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
-    move_speed = 4.5f * cur_mult;
+    move_speed = 7.5f * cur_mult;
 
-    for (int c = 0; c < cycles && !stopRequested; c++) {
-        for (int s = 0; s < STEPS_PER_REV && !stopRequested; s++) {
-            float angle = (2.0f * pi * (float)s) / (float)STEPS_PER_REV;
-            
-            float x_sway  = amp_x  * sin(angle);
-            float y_sway  = amp_y  * cos(angle);
-            float z_pitch = amp_zp * cos(angle);
-            float z_roll  = amp_zr * sin(angle);
+    int total_steps = cycles * STEPS_PER_REV;
 
-            // Leg 0 (FR)
-            set_site(0, base_x + x_sway, base_y - y_sway, base_z - z_pitch - z_roll);
-            // Leg 1 (RR)
-            set_site(1, base_x + x_sway, base_y - y_sway, base_z + z_pitch - z_roll);
-            // Leg 2 (FL)
-            set_site(2, base_x - x_sway, base_y - y_sway, base_z - z_pitch + z_roll);
-            // Leg 3 (RL)
-            set_site(3, base_x - x_sway, base_y - y_sway, base_z + z_pitch + z_roll);
-            
-            wait_all_reach();
+    for (int i = 0; i < total_steps && !stopRequested; i++) {
+        // Ramp envelope: smooth sinusoidal lead-in and lead-out
+        float env = 1.0f;
+        if (i < STEPS_PER_REV) {
+            env = 0.5f * (1.0f - cos(pi * (float)i / (float)STEPS_PER_REV));
+        } else if (i > total_steps - STEPS_PER_REV) {
+            int rem = total_steps - i;
+            env = 0.5f * (1.0f - cos(pi * (float)rem / (float)STEPS_PER_REV));
         }
+
+        float angle = (2.0f * pi * (float)(i % STEPS_PER_REV)) / (float)STEPS_PER_REV;
+        
+        float amp_x  = max_amp_x  * env;
+        float amp_y  = max_amp_y  * env;
+        float amp_zp = max_amp_zp * env;
+        float amp_zr = max_amp_zr * env;
+        float amp_zb = max_amp_zb * env;
+
+        float x_sway   = amp_x  * sin(angle);
+        float y_sway   = amp_y  * cos(angle);
+        float z_pitch  = amp_zp * cos(angle);
+        float z_roll   = amp_zr * sin(angle);
+        float z_bounce = amp_zb * cos(2.0f * angle); // 2*omega vertical bounce
+
+        // Leg 0 (FR)
+        set_site(0, base_x + x_sway, base_y - y_sway, base_z - z_pitch - z_roll + z_bounce);
+        // Leg 1 (RR)
+        set_site(1, base_x + x_sway, base_y - y_sway, base_z + z_pitch - z_roll + z_bounce);
+        // Leg 2 (FL)
+        set_site(2, base_x - x_sway, base_y - y_sway, base_z - z_pitch + z_roll + z_bounce);
+        // Leg 3 (RL)
+        set_site(3, base_x - x_sway, base_y - y_sway, base_z + z_pitch + z_roll + z_bounce);
+        
+        wait_all_reach();
     }
 
     if (!stopRequested) {
@@ -1268,6 +1287,143 @@ void dance_twist(int cycles) {
         wait_all_reach();
 
         set_site(0, base_x - 18, base_y + 15, base_z);
+        wait_all_reach();
+    }
+
+    if (!stopRequested) {
+        move_speed = stand_seat_speed;
+        stand();
+    }
+}
+
+void dance_moonwalk(int cycles) {
+    if (!is_stand()) stand();
+    currentMode = "DANCE MOONWALK";
+
+    float base_x = x_default;
+    float base_y = y_start + (y_step / 2.0f);
+    float base_z = z_stance;
+
+    move_speed = stand_seat_speed;
+    for (int leg = 0; leg < 4; leg++) {
+        set_site(leg, base_x, base_y, base_z);
+    }
+    wait_all_reach();
+
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+
+    for (int c = 0; c < cycles && !stopRequested; c++) {
+        // --- Beat 1: Shift weight Right (0, 1), Pop & Glide Left legs (2, 3) backwards ---
+        move_speed = 4.0f * cur_mult;
+        set_site(0, base_x + 15, base_y, base_z - 5);
+        set_site(1, base_x + 15, base_y, base_z - 5);
+        set_site(2, base_x - 15, base_y + 25, base_z + 28);
+        set_site(3, base_x - 15, base_y + 25, base_z + 28);
+        wait_all_reach();
+
+        move_speed = 6.0f * cur_mult;
+        set_site(2, base_x - 15, base_y - 25, base_z + 10);
+        set_site(3, base_x - 15, base_y - 25, base_z + 10);
+        wait_all_reach();
+
+        move_speed = 5.0f * cur_mult;
+        set_site(2, base_x - 15, base_y - 25, base_z);
+        set_site(3, base_x - 15, base_y - 25, base_z);
+        wait_all_reach();
+
+        // --- Beat 2: Shift weight Left (2, 3), Pop & Glide Right legs (0, 1) backwards ---
+        move_speed = 4.0f * cur_mult;
+        set_site(0, base_x + 15, base_y + 25, base_z + 28);
+        set_site(1, base_x + 15, base_y + 25, base_z + 28);
+        set_site(2, base_x - 15, base_y, base_z - 5);
+        set_site(3, base_x - 15, base_y, base_z - 5);
+        wait_all_reach();
+
+        move_speed = 6.0f * cur_mult;
+        set_site(0, base_x + 15, base_y - 25, base_z + 10);
+        set_site(1, base_x + 15, base_y - 25, base_z + 10);
+        wait_all_reach();
+
+        move_speed = 5.0f * cur_mult;
+        set_site(0, base_x + 15, base_y - 25, base_z);
+        set_site(1, base_x + 15, base_y - 25, base_z);
+        wait_all_reach();
+
+        // --- Beat 3: Recenter with a snap ---
+        move_speed = 6.0f * cur_mult;
+        set_site(0, base_x, base_y, base_z);
+        set_site(1, base_x, base_y, base_z);
+        set_site(2, base_x, base_y, base_z);
+        set_site(3, base_x, base_y, base_z);
+        wait_all_reach();
+    }
+
+    if (!stopRequested) {
+        move_speed = stand_seat_speed;
+        stand();
+    }
+}
+
+void dance_body_wave(int cycles) {
+    if (!is_stand()) stand();
+    currentMode = "DANCE BODY WAVE";
+
+    float base_x = x_default;
+    float base_y = y_start + (y_step / 2.0f);
+    float base_z = z_stance;
+
+    move_speed = stand_seat_speed;
+    for (int leg = 0; leg < 4; leg++) {
+        set_site(leg, base_x, base_y, base_z);
+    }
+    wait_all_reach();
+
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+
+    for (int c = 0; c < cycles && !stopRequested; c++) {
+        // --- Phase 1: Longitudinal Spinal Wave (The Worm ripple) ---
+        move_speed = 4.5f * cur_mult;
+        set_site(0, base_x, base_y + 15, -75.0f);  // Front low
+        set_site(2, base_x, base_y + 15, -75.0f);  // Front low
+        set_site(1, base_x, base_y - 15, -125.0f); // Rear high
+        set_site(3, base_x, base_y - 15, -125.0f); // Rear high
+        wait_all_reach();
+
+        move_speed = 5.0f * cur_mult;
+        set_site(0, base_x, base_y - 15, -125.0f); // Front high
+        set_site(2, base_x, base_y - 15, -125.0f); // Front high
+        set_site(1, base_x, base_y + 15, -75.0f);  // Rear low
+        set_site(3, base_x, base_y + 15, -75.0f);  // Rear low
+        wait_all_reach();
+
+        move_speed = 4.0f * cur_mult;
+        set_site(0, base_x, base_y, -120.0f);
+        set_site(1, base_x, base_y, -120.0f);
+        set_site(2, base_x, base_y, -120.0f);
+        set_site(3, base_x, base_y, -120.0f);
+        wait_all_reach();
+
+        // --- Phase 2: Double Cyber Pushup Beats ---
+        for (int p = 0; p < 2 && !stopRequested; p++) {
+            move_speed = 7.0f * cur_mult;
+            set_site(0, base_x, base_y, -68.0f);
+            set_site(2, base_x, base_y, -68.0f);
+            set_site(1, base_x, base_y, -120.0f);
+            set_site(3, base_x, base_y, -120.0f);
+            wait_all_reach();
+
+            move_speed = 8.0f * cur_mult;
+            set_site(0, base_x, base_y, -125.0f);
+            set_site(2, base_x, base_y, -125.0f);
+            set_site(1, base_x, base_y, -120.0f);
+            set_site(3, base_x, base_y, -120.0f);
+            wait_all_reach();
+        }
+
+        move_speed = 4.0f * cur_mult;
+        for (int leg = 0; leg < 4; leg++) {
+            set_site(leg, base_x, base_y, base_z);
+        }
         wait_all_reach();
     }
 
@@ -1351,6 +1507,12 @@ void actionTask(void* parameter) {
             } else if (act == "dance_twist" || act == "twist" || act == "shimmy") {
                 if (!is_stand()) stand();
                 dance_twist(req.steps > 0 ? req.steps : 3);
+            } else if (act == "dance_moonwalk" || act == "moonwalk" || act == "glide") {
+                if (!is_stand()) stand();
+                dance_moonwalk(req.steps > 0 ? req.steps : 3);
+            } else if (act == "dance_body_wave" || act == "body_wave" || act == "wave_dance" || act == "pushup") {
+                if (!is_stand()) stand();
+                dance_body_wave(req.steps > 0 ? req.steps : 3);
             }
 
             isActionRunning = false;
@@ -1609,6 +1771,8 @@ void parseSerialCommand(const String& cmd) {
                 case 6: executeAction("hand_wave", steps, 1.0f); break;
                 case 7: executeAction("dance_hula", steps > 0 ? steps : 3, 1.0f); break;
                 case 8: executeAction("dance_twist", steps > 0 ? steps : 3, 1.0f); break;
+                case 9: executeAction("dance_moonwalk", steps > 0 ? steps : 3, 1.0f); break;
+                case 10: executeAction("dance_body_wave", steps > 0 ? steps : 3, 1.0f); break;
                 default: Serial.println(F("[CMD] Unknown action code")); break;
             }
         }
@@ -1620,6 +1784,10 @@ void parseSerialCommand(const String& cmd) {
         executeAction("dance_hula", 3, 1.0f);
     } else if (trimmed.equalsIgnoreCase("twist") || trimmed.equalsIgnoreCase("dance_twist")) {
         executeAction("dance_twist", 3, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("moonwalk") || trimmed.equalsIgnoreCase("dance_moonwalk") || trimmed.equalsIgnoreCase("glide")) {
+        executeAction("dance_moonwalk", 3, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("wave_dance") || trimmed.equalsIgnoreCase("body_wave") || trimmed.equalsIgnoreCase("dance_body_wave") || trimmed.equalsIgnoreCase("pushup")) {
+        executeAction("dance_body_wave", 3, 1.0f);
     } else if (trimmed.equalsIgnoreCase("ease") || trimmed.equalsIgnoreCase("stand_ease") || trimmed.equalsIgnoreCase("at_ease")) {
         executeAction("stand_ease", 1, 1.0f);
     } else if (trimmed.startsWith("forward") || trimmed.startsWith("FORWARD")) {
