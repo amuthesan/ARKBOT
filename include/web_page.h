@@ -483,6 +483,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
           <button class="pill-btn" id="btnHgtLow" onclick="setWalkHeight('low')">🔻 Low (-80mm)</button>
           <button class="pill-btn active" id="btnHgtNorm" onclick="setWalkHeight('normal')">🚶 Normal (-100mm)</button>
           <button class="pill-btn" id="btnHgtHigh" onclick="setWalkHeight('high')">🔺 High (-125mm)</button>
+          <button class="pill-btn" id="btnHgtMax" onclick="setWalkHeight('max')">🚀 155mm (Max)</button>
         </div>
       </div>
       <div class="dpad-container">
@@ -552,6 +553,14 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
           <div class="g-info">
             <div>Stand High</div>
             <div class="g-sub">Height -130mm</div>
+          </div>
+        </button>
+
+        <button class="btn-gesture btn-stand" style="border-left-color: #3b82f6;" onclick="sendAction('stand_max')">
+          <span class="g-icon">🗼</span>
+          <div class="g-info">
+            <div>Stand 155mm</div>
+            <div class="g-sub">Height -155mm</div>
           </div>
         </button>
 
@@ -707,10 +716,12 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       const bLow = document.getElementById('btnHgtLow');
       const bNorm = document.getElementById('btnHgtNorm');
       const bHigh = document.getElementById('btnHgtHigh');
+      const bMax = document.getElementById('btnHgtMax');
       if (bLow && bNorm && bHigh) {
         bLow.className = (hgt === 'low') ? 'pill-btn active' : 'pill-btn';
         bNorm.className = (hgt === 'normal') ? 'pill-btn active' : 'pill-btn';
         bHigh.className = (hgt === 'high') ? 'pill-btn active' : 'pill-btn';
+        if (bMax) bMax.className = (hgt === 'max' || hgt === '155' || hgt === '155mm') ? 'pill-btn active' : 'pill-btn';
       }
     }
 
@@ -1344,9 +1355,11 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       { val: 'sit', name: 'Sit Down' },
       { val: 'stand_ease', name: 'Stand at Ease' },
       { val: 'stand_high', name: 'Stand High' },
+      { val: 'stand_max', name: '🗼 Stand 155mm (Max Height)' },
       { val: 'set_height_low', name: 'Walk Height: Low (-80mm)' },
       { val: 'set_height_normal', name: 'Walk Height: Normal (-100mm)' },
       { val: 'set_height_high', name: 'Walk Height: High (-125mm)' },
+      { val: 'set_height_max', name: 'Walk Height: 155mm (Max)' },
       { val: 'stop', name: 'Stop / Emergency Brake' },
       { val: 'turn_180_left', name: '180° Turn Left' },
       { val: 'turn_180_right', name: '180° Turn Right' },

@@ -35,6 +35,10 @@ const float Z_UP_NORMAL   = -60.0f;   // Normal walking swing lift
 const float Z_WALK_HIGH   = -125.0f;  // High / Tall walking height
 const float Z_UP_HIGH     = -85.0f;   // High walking swing lift
 
+const float Z_MAX_TALL    = -155.0f;  // Extra-tall stand height (155mm)
+const float Z_WALK_MAX    = -155.0f;  // 155mm maximum walking height
+const float Z_UP_MAX      = -110.0f;  // 155mm walking swing lift
+
 const float X_DEFAULT   = 124.0f;   // Default neutral X foot spread
 const float X_OFFSET    = 0.0f;
 const float Y_START     = 0.0f;

@@ -55,18 +55,21 @@ class CommanderPanel(QWidget):
         self.btn_hgt_low = QPushButton("🔻 Low (-80mm)")
         self.btn_hgt_normal = QPushButton("🚶 Normal (-100mm)")
         self.btn_hgt_high = QPushButton("🔺 High (-125mm)")
+        self.btn_hgt_max = QPushButton("🚀 155mm (Max)")
 
-        for btn in [self.btn_hgt_low, self.btn_hgt_normal, self.btn_hgt_high]:
+        for btn in [self.btn_hgt_low, self.btn_hgt_normal, self.btn_hgt_high, self.btn_hgt_max]:
             btn.setFixedHeight(28)
             btn.setCursor(Qt.PointingHandCursor)
 
         self.btn_hgt_low.clicked.connect(lambda: self._set_walk_height("low"))
         self.btn_hgt_normal.clicked.connect(lambda: self._set_walk_height("normal"))
         self.btn_hgt_high.clicked.connect(lambda: self._set_walk_height("high"))
+        self.btn_hgt_max.clicked.connect(lambda: self._set_walk_height("max"))
 
         height_row.addWidget(self.btn_hgt_low)
         height_row.addWidget(self.btn_hgt_normal)
         height_row.addWidget(self.btn_hgt_high)
+        height_row.addWidget(self.btn_hgt_max)
         loco_layout.addLayout(height_row)
 
         # Directional D-Pad Layout
@@ -282,6 +285,7 @@ class CommanderPanel(QWidget):
         self.btn_hgt_low.setStyleSheet(style_active if self.current_walk_height == "low" else style_inactive)
         self.btn_hgt_normal.setStyleSheet(style_active if self.current_walk_height == "normal" else style_inactive)
         self.btn_hgt_high.setStyleSheet(style_active if self.current_walk_height == "high" else style_inactive)
+        self.btn_hgt_max.setStyleSheet(style_active if (self.current_walk_height in ["max", "155", "155mm"]) else style_inactive)
 
     def _trigger_action(self, action_name, custom_steps=None):
         steps = custom_steps if custom_steps is not None else self.step_spin.value()

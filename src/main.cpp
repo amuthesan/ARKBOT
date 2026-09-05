@@ -157,6 +157,7 @@ bool is_stand();
 void stand();
 void stand_at_ease();
 void stand_high(float target_z);
+void stand_max();
 void sit();
 void step_forward(unsigned int step);
 void step_back(unsigned int step);
@@ -801,6 +802,11 @@ void setWalkingHeight(const String& profile) {
         z_stance = Z_WALK_HIGH;
         z_swing_up = Z_UP_HIGH;
         currentMode = "HEIGHT: HIGH";
+    } else if (profile.equalsIgnoreCase("max") || profile.equalsIgnoreCase("tallest") || profile.equalsIgnoreCase("155") || profile.equalsIgnoreCase("155mm")) {
+        currentWalkHeight = "max";
+        z_stance = Z_WALK_MAX;
+        z_swing_up = Z_UP_MAX;
+        currentMode = "HEIGHT: 155mm";
     } else {
         currentWalkHeight = "normal";
         z_stance = Z_WALK_NORMAL;
@@ -859,6 +865,16 @@ void stand_high(float target_z = Z_WALK_HIGH) {
     }
     wait_all_reach();
     currentMode = "STAND HIGH";
+}
+
+void stand_max() {
+    move_speed = stand_seat_speed;
+    currentMode = "STAND 155MM";
+    for (int leg = 0; leg < 4; leg++) {
+        set_site(leg, KEEP, KEEP, Z_MAX_TALL);
+    }
+    wait_all_reach();
+    currentMode = "STAND 155MM";
 }
 
 void step_forward(unsigned int step) {
@@ -1554,6 +1570,8 @@ void actionTask(void* parameter) {
                 turn_right(8);
             } else if (act == "stand_high" || act == "stand_tall" || act == "tall" || act == "high") {
                 stand_high(z_high);
+            } else if (act == "stand_max" || act == "stand_155" || act == "stand_155mm" || act == "stand_tallest") {
+                stand_max();
             } else if (act == "stand_ease" || act == "stand_at_ease" || act == "at_ease" || act == "ease" || act == "posture_ease") {
                 stand_at_ease();
             } else if (act == "stand") {
@@ -1566,6 +1584,8 @@ void actionTask(void* parameter) {
                 setWalkingHeight("normal");
             } else if (act == "set_height_high" || act == "height_high" || act == "high_walk") {
                 setWalkingHeight("high");
+            } else if (act == "set_height_max" || act == "set_height_155" || act == "height_max" || act == "height_155" || act == "max") {
+                setWalkingHeight("max");
             } else if (act == "hand_shake" || act == "shake") {
                 if (!is_stand()) stand();
                 hand_shake(req.steps);
@@ -1853,6 +1873,10 @@ void parseSerialCommand(const String& cmd) {
         }
     } else if (trimmed.equalsIgnoreCase("stand")) {
         executeAction("stand", 1, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("stand_high") || trimmed.equalsIgnoreCase("tall")) {
+        executeAction("stand_high", 1, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("stand_max") || trimmed.equalsIgnoreCase("stand_155") || trimmed.equalsIgnoreCase("stand_155mm") || trimmed.equalsIgnoreCase("tallest")) {
+        executeAction("stand_max", 1, 1.0f);
     } else if (trimmed.equalsIgnoreCase("sit") || trimmed.equalsIgnoreCase("rest")) {
         executeAction("sit", 1, 1.0f);
     } else if (trimmed.equalsIgnoreCase("hula") || trimmed.equalsIgnoreCase("dance_hula") || trimmed.equalsIgnoreCase("dance")) {

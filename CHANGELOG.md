@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   - Integrated browser HTML5 Gamepad API for direct controller teleoperation without needing Python or external desktop companion apps.
   - Interactive **Gamepad Button Remapping Suite** (`⚙️ Map Buttons & Deadband`) allowing custom assignments for Buttons 0–15 and D-Pad directions to all robot actions and height levels, persistently saved to `localStorage`.
   - Configurable thumbstick deadband ($5\% - 40\%$) and live hardware input diagnostics visualizer.
-  - Multi-level dynamic locomotion height selectors (Low: `-80mm`, Normal: `-100mm`, High: `-125mm`) with UI and gamepad triggers.
+  - Multi-level dynamic locomotion height selectors (Low: `-80mm`, Normal: `-100mm`, High: `-125mm`, and Max: `-155mm`) with dedicated UI pills, stand preset buttons, and gamepad triggers.
 - **Robot Dance Routines & 3D Harmonic Kinematics**:
   - **Enhanced Hula Hoop Dance (`dance_hula`)**: Center body lifts into elevated posture ($Z = -105\text{mm}$) and executes a silky-smooth 32-step harmonic 3D circular gyration featuring $2\omega$ vertical pelvic bounce ($Z_{\text{bounce}} = 6\text{mm} \cdot \cos(2\theta)$) and smooth sinusoidal lead-in/out velocity tapering.
   - **Cyber Moonwalk Glide (`dance_moonwalk`)**: Multi-axis diagonal weight shifting with high-arch backward foot glide and synchronized chest pulse creating the illusion of gliding backwards across the floor.
