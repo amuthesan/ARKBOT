@@ -170,6 +170,7 @@ void dance_hula(int cycles);
 void dance_twist(int cycles);
 void dance_moonwalk(int cycles);
 void dance_body_wave(int cycles);
+void dance_twerk(int cycles);
 void executeAction(const String& act, int steps, float spd);
 void parseSerialCommand(const String& cmd);
 void calibrateAllServos(bool sequential);
@@ -1433,6 +1434,76 @@ void dance_body_wave(int cycles) {
     }
 }
 
+void dance_twerk(int cycles) {
+    if (!is_stand()) stand();
+    currentMode = "DANCE TWERK";
+
+    float base_x = x_default;
+    float base_y = y_start + (y_step / 2.0f);
+    float base_z = z_stance;
+
+    // 1. Enter Low Front Bow / High Rear Pelvic Pose
+    move_speed = 3.0f;
+    set_site(0, base_x + 10, base_y + 10, -75.0f);  // Front right low & wide
+    set_site(2, base_x + 10, base_y + 10, -75.0f);  // Front left low & wide
+    set_site(1, base_x - 10, base_y - 10, -125.0f); // Rear right arched high
+    set_site(3, base_x - 10, base_y - 10, -125.0f); // Rear left arched high
+    wait_all_reach();
+
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+
+    for (int c = 0; c < cycles && !stopRequested; c++) {
+        // --- Beat 1: High-Speed Pelvic Jounces / Vertical Bounces (3 rapid snaps) ---
+        for (int b = 0; b < 3 && !stopRequested; b++) {
+            move_speed = 9.0f * cur_mult;
+            set_site(1, base_x - 10, base_y - 10, -90.0f);
+            set_site(3, base_x - 10, base_y - 10, -90.0f);
+            wait_all_reach();
+
+            move_speed = 10.0f * cur_mult;
+            set_site(1, base_x - 10, base_y - 10, -128.0f);
+            set_site(3, base_x - 10, base_y - 10, -128.0f);
+            wait_all_reach();
+        }
+
+        // --- Beat 2: Alternating Hip-Pop / Pelvic Waggle (Side-to-Side Shimmy) ---
+        for (int s = 0; s < 3 && !stopRequested; s++) {
+            move_speed = 8.5f * cur_mult;
+            set_site(1, base_x + 18, base_y - 10, -128.0f);
+            set_site(3, base_x - 18, base_y - 10, -96.0f);
+            wait_all_reach();
+
+            move_speed = 8.5f * cur_mult;
+            set_site(1, base_x - 18, base_y - 10, -96.0f);
+            set_site(3, base_x + 18, base_y - 10, -128.0f);
+            wait_all_reach();
+        }
+
+        // --- Beat 3: Fast Rear Rotational Gyration (Figure-8) ---
+        const int REAR_CIRC_STEPS = 8;
+        move_speed = 8.0f * cur_mult;
+        for (int step = 0; step < REAR_CIRC_STEPS && !stopRequested; step++) {
+            float ang = (2.0f * pi * (float)step) / (float)REAR_CIRC_STEPS;
+            float r_sway = 20.0f * sin(ang);
+            float r_pitch = 14.0f * cos(ang);
+
+            set_site(1, base_x - 10 + r_sway, base_y - 10, -112.0f + r_pitch);
+            set_site(3, base_x - 10 - r_sway, base_y - 10, -112.0f - r_pitch);
+            wait_all_reach();
+        }
+
+        move_speed = 6.0f * cur_mult;
+        set_site(1, base_x - 10, base_y - 10, -125.0f);
+        set_site(3, base_x - 10, base_y - 10, -125.0f);
+        wait_all_reach();
+    }
+
+    if (!stopRequested) {
+        move_speed = stand_seat_speed;
+        stand();
+    }
+}
+
 // Action Dispatcher
 struct ActionRequest {
     char action[20];
@@ -1513,6 +1584,9 @@ void actionTask(void* parameter) {
             } else if (act == "dance_body_wave" || act == "body_wave" || act == "wave_dance" || act == "pushup") {
                 if (!is_stand()) stand();
                 dance_body_wave(req.steps > 0 ? req.steps : 3);
+            } else if (act == "dance_twerk" || act == "twerk" || act == "booty_shake") {
+                if (!is_stand()) stand();
+                dance_twerk(req.steps > 0 ? req.steps : 3);
             }
 
             isActionRunning = false;
@@ -1773,6 +1847,7 @@ void parseSerialCommand(const String& cmd) {
                 case 8: executeAction("dance_twist", steps > 0 ? steps : 3, 1.0f); break;
                 case 9: executeAction("dance_moonwalk", steps > 0 ? steps : 3, 1.0f); break;
                 case 10: executeAction("dance_body_wave", steps > 0 ? steps : 3, 1.0f); break;
+                case 11: executeAction("dance_twerk", steps > 0 ? steps : 3, 1.0f); break;
                 default: Serial.println(F("[CMD] Unknown action code")); break;
             }
         }
@@ -1788,6 +1863,8 @@ void parseSerialCommand(const String& cmd) {
         executeAction("dance_moonwalk", 3, 1.0f);
     } else if (trimmed.equalsIgnoreCase("wave_dance") || trimmed.equalsIgnoreCase("body_wave") || trimmed.equalsIgnoreCase("dance_body_wave") || trimmed.equalsIgnoreCase("pushup")) {
         executeAction("dance_body_wave", 3, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("twerk") || trimmed.equalsIgnoreCase("dance_twerk") || trimmed.equalsIgnoreCase("booty_shake")) {
+        executeAction("dance_twerk", 3, 1.0f);
     } else if (trimmed.equalsIgnoreCase("ease") || trimmed.equalsIgnoreCase("stand_ease") || trimmed.equalsIgnoreCase("at_ease")) {
         executeAction("stand_ease", 1, 1.0f);
     } else if (trimmed.startsWith("forward") || trimmed.startsWith("FORWARD")) {
