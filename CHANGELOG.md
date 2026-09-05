@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [v2.0.1] - 2026-09-05
 
 ### Changed
+- **Cyber Twerk 100mm Pelvic Elevation (`dance_twerk`)**:
+  - Deepened front limb crouch down to $Z = -58\text{mm}$ and arched rear limbs to $Z = -158\text{mm} \dots -160\text{mm}$, creating a dramatic **$\ge 100\text{mm}$ height difference** between the front and rear of the chassis.
+  - Enhanced vertical pelvic jounce amplitude ($55\text{mm}$ stroke), asymmetric lateral hip pops ($\pm 22\text{mm}$ horizontal sway, $55\text{mm}$ vertical tilt), and fast Figure-8 rotational orbit.
 - **Increased Active Horizon Max Compensation Limit to 80mm**:
   - Expanded `STABILIZATION_MAX_DZ` from $35\text{mm}$ to $80\text{mm}$ ($\pm 80\text{mm}$ vertical leg stroke authority) for aggressive slope and uneven terrain leveling.
   - Updated WebUI Artificial Horizon & IMU Telemetry (`/gyro`) and Python Companion GUI sliders with $5\text{mm} - 100\text{mm}$ range and $80\text{mm}$ default preset.

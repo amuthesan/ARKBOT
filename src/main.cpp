@@ -1456,61 +1456,66 @@ void dance_twerk(int cycles) {
 
     float base_x = x_default;
     float base_y = y_start + (y_step / 2.0f);
-    float base_z = z_stance;
 
-    // 1. Enter Low Front Bow / High Rear Pelvic Pose
+    // 1. Enter Deep Low Front Bow / Maximum High Rear Pelvic Pose (100mm Height Difference!)
+    // Front limbs crouch near minimum mechanical limit (-58mm), Rear limbs push to -158mm (+100mm delta)
     move_speed = 3.0f;
-    set_site(0, base_x + 10, base_y + 10, -75.0f);  // Front right low & wide
-    set_site(2, base_x + 10, base_y + 10, -75.0f);  // Front left low & wide
-    set_site(1, base_x - 10, base_y - 10, -125.0f); // Rear right arched high
-    set_site(3, base_x - 10, base_y - 10, -125.0f); // Rear left arched high
+    set_site(0, base_x + 15, base_y + 20, -58.0f);   // Front right deep bow
+    set_site(2, base_x + 15, base_y + 20, -58.0f);   // Front left deep bow
+    set_site(1, base_x - 15, base_y - 20, -158.0f);  // Rear right arched 100mm higher
+    set_site(3, base_x - 15, base_y - 20, -158.0f);  // Rear left arched 100mm higher
     wait_all_reach();
 
     float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
 
     for (int c = 0; c < cycles && !stopRequested; c++) {
-        // --- Beat 1: High-Speed Pelvic Jounces / Vertical Bounces (3 rapid snaps) ---
-        for (int b = 0; b < 3 && !stopRequested; b++) {
-            move_speed = 9.0f * cur_mult;
-            set_site(1, base_x - 10, base_y - 10, -90.0f);
-            set_site(3, base_x - 10, base_y - 10, -90.0f);
+        // --- Beat 1: High-Speed Pelvic Jounces / Vertical Snaps (4 rapid bounces) ---
+        for (int b = 0; b < 4 && !stopRequested; b++) {
+            // Pelvis dips
+            move_speed = 9.5f * cur_mult;
+            set_site(1, base_x - 15, base_y - 20, -105.0f);
+            set_site(3, base_x - 15, base_y - 20, -105.0f);
             wait_all_reach();
 
-            move_speed = 10.0f * cur_mult;
-            set_site(1, base_x - 10, base_y - 10, -128.0f);
-            set_site(3, base_x - 10, base_y - 10, -128.0f);
+            // Pelvis snaps up to full 100mm+ elevation
+            move_speed = 11.0f * cur_mult;
+            set_site(1, base_x - 15, base_y - 20, -160.0f);
+            set_site(3, base_x - 15, base_y - 20, -160.0f);
             wait_all_reach();
         }
 
-        // --- Beat 2: Alternating Hip-Pop / Pelvic Waggle (Side-to-Side Shimmy) ---
+        // --- Beat 2: Alternating High-Amplitude Hip-Pops (Side-to-Side Waggle) ---
         for (int s = 0; s < 3 && !stopRequested; s++) {
-            move_speed = 8.5f * cur_mult;
-            set_site(1, base_x + 18, base_y - 10, -128.0f);
-            set_site(3, base_x - 18, base_y - 10, -96.0f);
+            // Pop Right Hip High (Leg 1 up at -160mm, Leg 3 dips to -105mm)
+            move_speed = 9.0f * cur_mult;
+            set_site(1, base_x + 22, base_y - 20, -160.0f);
+            set_site(3, base_x - 22, base_y - 20, -105.0f);
             wait_all_reach();
 
-            move_speed = 8.5f * cur_mult;
-            set_site(1, base_x - 18, base_y - 10, -96.0f);
-            set_site(3, base_x + 18, base_y - 10, -128.0f);
+            // Pop Left Hip High (Leg 3 up at -160mm, Leg 1 dips to -105mm)
+            move_speed = 9.0f * cur_mult;
+            set_site(1, base_x - 22, base_y - 20, -105.0f);
+            set_site(3, base_x + 22, base_y - 20, -160.0f);
             wait_all_reach();
         }
 
-        // --- Beat 3: Fast Rear Rotational Gyration (Figure-8) ---
+        // --- Beat 3: Fast Rear Rotational Gyration (Figure-8 Orbit) ---
         const int REAR_CIRC_STEPS = 8;
-        move_speed = 8.0f * cur_mult;
+        move_speed = 8.5f * cur_mult;
         for (int step = 0; step < REAR_CIRC_STEPS && !stopRequested; step++) {
             float ang = (2.0f * pi * (float)step) / (float)REAR_CIRC_STEPS;
-            float r_sway = 20.0f * sin(ang);
-            float r_pitch = 14.0f * cos(ang);
+            float r_sway = 22.0f * sin(ang);
+            float r_pitch = 20.0f * cos(ang);
 
-            set_site(1, base_x - 10 + r_sway, base_y - 10, -112.0f + r_pitch);
-            set_site(3, base_x - 10 - r_sway, base_y - 10, -112.0f - r_pitch);
+            set_site(1, base_x - 15 + r_sway, base_y - 20, -138.0f + r_pitch);
+            set_site(3, base_x - 15 - r_sway, base_y - 20, -138.0f - r_pitch);
             wait_all_reach();
         }
 
+        // Reset to arched high pelvic stance
         move_speed = 6.0f * cur_mult;
-        set_site(1, base_x - 10, base_y - 10, -125.0f);
-        set_site(3, base_x - 10, base_y - 10, -125.0f);
+        set_site(1, base_x - 15, base_y - 20, -158.0f);
+        set_site(3, base_x - 15, base_y - 20, -158.0f);
         wait_all_reach();
     }
 
