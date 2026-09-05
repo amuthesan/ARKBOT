@@ -128,7 +128,23 @@ class TelemetryWorker(QThread):
         self.send_command({"init": target})
 
     def send_imu_calibrate(self):
-        self.send_command({"imu_calib": True})
+        self.send_command({"imu_calib": True, "calibrate_imu": True})
+
+    def send_imu_stabilize(self, enabled=True):
+        self.send_command({"stabilize": bool(enabled)})
+
+    def send_imu_pid_params(self, kp_p=None, kp_r=None, kd=None, max_dz=None, deadband=None, alpha=None, save=False, reset=False, enabled=None):
+        cmd = {"imu_pid": True}
+        if kp_p is not None: cmd["kp_p"] = float(kp_p)
+        if kp_r is not None: cmd["kp_r"] = float(kp_r)
+        if kd is not None: cmd["kd"] = float(kd)
+        if max_dz is not None: cmd["max_dz"] = float(max_dz)
+        if deadband is not None: cmd["deadband"] = float(deadband)
+        if alpha is not None: cmd["alpha"] = float(alpha)
+        if save: cmd["save"] = 1
+        if reset: cmd["reset"] = 1
+        if enabled is not None: cmd["enable"] = 1 if enabled else 0
+        self.send_command(cmd)
 
     def _normalize_telemetry(self, data):
         """Ensures all standard keys are present for both Serial and WebUI formats."""
@@ -324,9 +340,19 @@ class TelemetryWorker(QThread):
                         elif "init" in cmd:
                             url = f"{base_url}/api/init"
                             post_data = urllib.parse.urlencode({"target": "all"}).encode('utf-8')
-                        elif "imu_calib" in cmd:
+                        elif "imu_calib" in cmd or "calibrate_imu" in cmd:
                             url = f"{base_url}/api/imu/calibrate"
                             post_data = b""
+                        elif "stabilize" in cmd:
+                            url = f"{base_url}/api/imu/stabilize"
+                            post_data = urllib.parse.urlencode({"enable": 1 if cmd["stabilize"] else 0}).encode('utf-8')
+                        elif "imu_pid" in cmd:
+                            url = f"{base_url}/api/imu/stabilize"
+                            params = {}
+                            for k in ["kp_p", "kp_r", "kd", "max_dz", "deadband", "alpha", "save", "reset", "enable"]:
+                                if k in cmd:
+                                    params[k] = cmd[k]
+                            post_data = urllib.parse.urlencode(params).encode('utf-8')
                         else:
                             url = f"{base_url}/api/status"
                             post_data = None

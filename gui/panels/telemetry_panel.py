@@ -8,7 +8,7 @@ hardware diagnostics, packet rate, and serial/network log console.
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QGroupBox, QTableWidget, QTableWidgetItem,
-    QHeaderView, QTextEdit, QPushButton
+    QHeaderView, QTextEdit, QPushButton, QScrollArea, QFrame
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -27,37 +27,65 @@ class TelemetryPanel(QWidget):
         self.init_ui()
 
     def init_ui(self):
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(12, 12, 12, 12)
-        main_layout.setSpacing(14)
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(4, 4, 4, 4)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setStyleSheet("background: transparent;")
+
+        container = QWidget()
+        main_layout = QVBoxLayout(container)
+        main_layout.setContentsMargins(6, 6, 6, 6)
+        main_layout.setSpacing(10)
 
         # 1. System Health & Status Metrics
-        diag_group = QGroupBox("HARDWARE STATUS & METRICS")
+        diag_group = QGroupBox("HARDWARE STATUS & TELEMETRY METRICS")
         diag_layout = QGridLayout(diag_group)
+        diag_layout.setSpacing(8)
 
-        self.lbl_robot = QLabel("Robot: ARK-BOT")
-        self.lbl_ver = QLabel("Firmware: --")
-        self.lbl_pca = QLabel("PCA9685: Checking...")
-        self.lbl_mode = QLabel("Mode: STAND")
-        self.lbl_packets = QLabel("Packets: 0")
-        self.lbl_vbat = QLabel("Battery: -- V")
-        self.lbl_imu = QLabel("IMU (MPU6050): Checking...")
-        self.lbl_imu_att = QLabel("Attitude: P: 0.0° R: 0.0°")
+        card_style = "background-color: #0b1120; border: 1px solid #1e293b; border-radius: 6px; padding: 6px;"
 
-        diag_layout.addWidget(self.lbl_robot, 0, 0)
-        diag_layout.addWidget(self.lbl_ver, 0, 1)
-        diag_layout.addWidget(self.lbl_pca, 0, 2)
-        diag_layout.addWidget(self.lbl_mode, 1, 0)
-        diag_layout.addWidget(self.lbl_packets, 1, 1)
-        diag_layout.addWidget(self.lbl_vbat, 1, 2)
-        diag_layout.addWidget(self.lbl_imu, 2, 0)
-        diag_layout.addWidget(self.lbl_imu_att, 2, 1, 1, 2)
+        def create_metric_card(title, initial_val):
+            card = QFrame()
+            card.setStyleSheet(card_style)
+            clayout = QVBoxLayout(card)
+            clayout.setContentsMargins(6, 4, 6, 4)
+            clayout.setSpacing(2)
+            ltitle = QLabel(title)
+            ltitle.setStyleSheet("color: #64748b; font-size: 10px; font-weight: bold; text-transform: uppercase;")
+            lval = QLabel(initial_val)
+            lval.setStyleSheet("color: #f8fafc; font-size: 12px; font-weight: bold;")
+            clayout.addWidget(ltitle)
+            clayout.addWidget(lval)
+            return card, lval
+
+        card_rob, self.lbl_robot = create_metric_card("Robot Identity", "ARK-BOT Quadruped")
+        card_ver, self.lbl_ver = create_metric_card("Firmware Version", "--")
+        card_pca, self.lbl_pca = create_metric_card("PCA9685 I2C Bus", "Checking...")
+        card_mode, self.lbl_mode = create_metric_card("Kinematics Mode", "STAND")
+        card_pkts, self.lbl_packets = create_metric_card("Telemetry Packets", "0")
+        card_vbat, self.lbl_vbat = create_metric_card("Battery Bus (2S)", "-- V")
+        card_imu, self.lbl_imu = create_metric_card("IMU (MPU-6050)", "Checking...")
+        card_att, self.lbl_imu_att = create_metric_card("Attitude Readout", "P: 0.0° | R: 0.0°")
+
+        diag_layout.addWidget(card_rob, 0, 0)
+        diag_layout.addWidget(card_ver, 0, 1)
+        diag_layout.addWidget(card_pca, 0, 2)
+        diag_layout.addWidget(card_mode, 0, 3)
+
+        diag_layout.addWidget(card_pkts, 1, 0)
+        diag_layout.addWidget(card_vbat, 1, 1)
+        diag_layout.addWidget(card_imu, 1, 2)
+        diag_layout.addWidget(card_att, 1, 3)
 
         main_layout.addWidget(diag_group)
 
         # 2. Kinematics Coordinate & Angle Table
-        table_group = QGroupBox("KINEMATICS SITES & JOINT ANGLES")
+        table_group = QGroupBox("REAL-TIME KINEMATICS SITES & JOINT ANGLES")
         table_layout = QVBoxLayout(table_group)
+        table_layout.setContentsMargins(8, 12, 8, 8)
 
         self.table = QTableWidget(4, 7)
         self.table.setHorizontalHeaderLabels([
@@ -67,6 +95,25 @@ class TelemetryPanel(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.setStyleSheet("""
+            QTableWidget {
+                background-color: #070a0f;
+                border: 1px solid #1e293b;
+                gridline-color: #1e293b;
+                border-radius: 6px;
+                color: #f8fafc;
+                font-family: Menlo, 'Courier New', monospace;
+                font-size: 11px;
+            }
+            QHeaderView::section {
+                background-color: #0f172a;
+                color: #38bdf8;
+                padding: 5px;
+                border: 1px solid #1e293b;
+                font-weight: bold;
+                font-size: 11px;
+            }
+        """)
 
         for row in range(4):
             item_limb = QTableWidgetItem(LEG_LABELS[row])
@@ -77,30 +124,42 @@ class TelemetryPanel(QWidget):
                 item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(row, col, item)
 
+        self.table.setFixedHeight(125)
         table_layout.addWidget(self.table)
         main_layout.addWidget(table_group)
 
-        # 3. Communication Log Console (Capped to 100 blocks to prevent memory/layout lag)
-        log_group = QGroupBox("COMMUNICATION CONSOLE")
+        # 3. Communication Log Console
+        log_group = QGroupBox("REAL-TIME LOG CONSOLE")
         log_layout = QVBoxLayout(log_group)
+        log_layout.setContentsMargins(8, 12, 8, 8)
 
         self.log_text = QTextEdit()
         self.log_text.setReadOnly(True)
-        self.log_text.document().setMaximumBlockCount(120)
+        self.log_text.document().setMaximumBlockCount(150)
         self.log_text.setStyleSheet(
-            "background-color: #070a0f; color: #38bdf8; font-family: monospace; font-size: 11px;"
+            "background-color: #070a0f; color: #38bdf8; font-family: 'SF Mono', Consolas, monospace; font-size: 11px; border: 1px solid #1e293b; border-radius: 6px; padding: 4px;"
         )
+        self.log_text.setMinimumHeight(100)
 
         btn_row = QHBoxLayout()
-        btn_clear = QPushButton("Clear Console")
-        btn_clear.setFixedWidth(120)
+        lbl_hint = QLabel("💡 Log captures real-time serial telemetry and RPC frames.")
+        lbl_hint.setStyleSheet("color: #64748b; font-size: 11px;")
+        btn_clear = QPushButton("🗑️ Clear Log")
+        btn_clear.setFixedWidth(100)
+        btn_clear.setStyleSheet("padding: 4px 8px; font-size: 11px;")
         btn_clear.clicked.connect(self.log_text.clear)
+
+        btn_row.addWidget(lbl_hint)
         btn_row.addStretch()
         btn_row.addWidget(btn_clear)
 
         log_layout.addWidget(self.log_text)
         log_layout.addLayout(btn_row)
         main_layout.addWidget(log_group)
+        main_layout.addStretch()
+
+        scroll.setWidget(container)
+        root_layout.addWidget(scroll)
 
     def append_log(self, level, message):
         color = "#94a3b8"
@@ -124,23 +183,23 @@ class TelemetryPanel(QWidget):
             return
 
         self.packet_count += 1
-        self.lbl_packets.setText(f"Packets: {self.packet_count}")
+        self.lbl_packets.setText(f"{self.packet_count} frames")
 
         if "version" in telem:
-            self.lbl_ver.setText(f"Firmware: {telem['version']}")
+            self.lbl_ver.setText(f"v{telem['version']}")
 
         if "mode" in telem:
-            self.lbl_mode.setText(f"Mode: {telem['mode']}")
+            self.lbl_mode.setText(f"{telem['mode']}")
 
         if "pca" in telem:
             ready = bool(telem["pca"])
-            self.lbl_pca.setText("PCA9685: READY" if ready else "PCA9685: OFFLINE")
-            self.lbl_pca.setStyleSheet("color: #10b981;" if ready else "color: #ef4444; font-weight: bold;")
+            self.lbl_pca.setText("ONLINE" if ready else "OFFLINE")
+            self.lbl_pca.setStyleSheet("color: #10b981; font-weight: bold;" if ready else "color: #ef4444; font-weight: bold;")
 
         if "vbat" in telem:
             try:
                 vbat = float(telem["vbat"])
-                self.lbl_vbat.setText(f"Battery: {vbat:.2f} V")
+                self.lbl_vbat.setText(f"{vbat:.2f} V")
                 if vbat < 6.8:
                     self.lbl_vbat.setStyleSheet("color: #ef4444; font-weight: bold;")
                 elif vbat < 7.4:
@@ -153,12 +212,11 @@ class TelemetryPanel(QWidget):
         if "imu" in telem and isinstance(telem["imu"], dict):
             imu = telem["imu"]
             ready = bool(imu.get("ready", False))
-            self.lbl_imu.setText("IMU (MPU6050): ONLINE" if ready else "IMU (MPU6050): OFFLINE")
-            self.lbl_imu.setStyleSheet("color: #10b981;" if ready else "color: #ef4444; font-weight: bold;")
+            self.lbl_imu.setText("ONLINE" if ready else "OFFLINE")
+            self.lbl_imu.setStyleSheet("color: #10b981; font-weight: bold;" if ready else "color: #ef4444; font-weight: bold;")
             pitch = float(imu.get("pitch", 0.0))
             roll = float(imu.get("roll", 0.0))
-            self.lbl_imu_att.setText(f"Attitude: P: {pitch:+.1f}° | R: {roll:+.1f}°")
-
+            self.lbl_imu_att.setText(f"P: {pitch:+.1f}° | R: {roll:+.1f}°")
 
         # Update Table Sites (cols 1, 2, 3)
         if "sites" in telem and isinstance(telem["sites"], list):
@@ -183,3 +241,4 @@ class TelemetryPanel(QWidget):
                     if item_c: item_c.setText(f"{int(angles[0])}°")
                     if item_f: item_f.setText(f"{int(angles[1])}°")
                     if item_t: item_t.setText(f"{int(angles[2])}°")
+

@@ -4,6 +4,33 @@ All notable changes to the **ARK-BOT** project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.0.0] - 2026-09-05
+
+### Added
+- **Direct WebUI USB / Bluetooth Gamepad Support**:
+  - Integrated browser HTML5 Gamepad API for direct controller teleoperation without needing Python or external desktop companion apps.
+  - Interactive **Gamepad Button Remapping Suite** (`⚙️ Map Buttons & Deadband`) allowing custom assignments for Buttons 0–15 and D-Pad directions to all robot actions and height levels, persistently saved to `localStorage`.
+  - Configurable thumbstick deadband ($5\% - 40\%$) and live hardware input diagnostics visualizer.
+  - Multi-level dynamic locomotion height selectors (Low: `-80mm`, Normal: `-100mm`, High: `-125mm`) with UI and gamepad triggers.
+- **Active Dynamic Horizon Stabilization (Closed-Loop IMU Leveling)**:
+  - Added PD closed-loop leveling logic on ESP32-C6 computing real-time leg $\Delta Z$ height adjustments from MPU6050 pitch/roll tilt and gyro rates.
+  - EMA filter smoothing to ensure smooth attitude compensation without jitter.
+  - Added `/api/stabilize` endpoint and dedicated Gyro & Stabilization control deck.
+- **Modern Modular Cyber Web App Interface (`include/web_page.h`)**:
+  - Completely redesigned responsive cyberpunk web interface with multi-page navigation:
+    - `/` / `/commander`: Dynamic joystick drive, height selector, and action buttons.
+    - `/calib`: 12-Servo interactive joint visualizer, test poses, and persistent offset calibration.
+    - `/gyro`: Artificial Horizon & 3D IMU Telemetry dashboard.
+    - `/setup`: WiFi AP/STA network management and Web OTA Firmware flasher.
+
+### Changed
+- **Zero-Backlog Real-Time Kinematics & Instant Emergency Brake**:
+  - Refactored `executeAction()` to automatically flush stale commands in FreeRTOS `actionQueue` (`xQueueReset`) on continuous movement requests.
+  - Instant freeze on `stop`: immediately clears action queue, zeroes leg velocities, aborts `wait_reach()`, and synchronizes target sites (`site_expect = site_now`) to eliminate trailing lag on stick release.
+  - Simplified locomotion drive to a single responsive thumbstick with dynamic speed scaling ($0.6\times - 2.5\times$).
+- **Thread-Safe I2C Hardware Bus Access**:
+  - Protected all PCA9685 servo driver and MPU6050 IMU bus transactions with FreeRTOS `i2cMutex` to prevent race conditions between web polling and kinematics loops.
+
 ## [v1.0.6] - 2026-09-05
 
 ### Added

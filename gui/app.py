@@ -17,33 +17,38 @@ from PySide6.QtGui import QFont, QColor, QIcon, QPixmap
 
 
 from telemetry_client import TelemetryWorker, ConnectionState, list_serial_ports
+from joystick_controller import JoystickController
 from viewport_3d import Viewport3D
 from panels.commander_panel import CommanderPanel
 from panels.calibrator_panel import CalibratorPanel
+from panels.gyro_panel import GyroPanel
 from panels.telemetry_panel import TelemetryPanel
 
 CYBER_QSS = """
 QMainWindow, QWidget {
     background-color: #080c14;
     color: #e2e8f0;
-    font-family: "Helvetica Neue", Arial;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
     font-size: 13px;
 }
 
 QGroupBox {
-    background-color: #0f172a;
+    background-color: #0b1120;
     border: 1px solid #1e293b;
     border-radius: 8px;
     margin-top: 14px;
-    padding: 12px;
-    font-weight: bold;
+    padding: 10px 8px 8px 8px;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.8px;
     color: #38bdf8;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
     subcontrol-position: top left;
     padding: 0 6px;
-    background-color: #0f172a;
+    background-color: #0b1120;
+    border-radius: 3px;
 }
 
 QPushButton {
@@ -51,7 +56,7 @@ QPushButton {
     color: #f8fafc;
     border: 1px solid #334155;
     border-radius: 6px;
-    padding: 8px 14px;
+    padding: 6px 12px;
     font-weight: 600;
 }
 QPushButton:hover {
@@ -61,6 +66,11 @@ QPushButton:hover {
 }
 QPushButton:pressed {
     background-color: #0f172a;
+}
+QPushButton:disabled {
+    background-color: #0f172a;
+    color: #475569;
+    border-color: #1e293b;
 }
 
 QPushButton#btn_stand {
@@ -105,30 +115,9 @@ QPushButton#btn_fwd:hover, QPushButton#btn_left:hover, QPushButton#btn_right:hov
     color: #ffffff;
 }
 
-QPushButton#btn_center_all {
-    background-color: #3b0764;
-    border-color: #a855f7;
-    color: #e9d5ff;
-}
-QPushButton#btn_center_all:hover {
-    background-color: #9333ea;
-    color: #ffffff;
-}
-
-QPushButton#btn_pwr_on {
-    background-color: #064e3b;
-    border-color: #10b981;
-    color: #6ee7b7;
-}
-QPushButton#btn_pwr_off {
-    background-color: #450a0a;
-    border-color: #ef4444;
-    color: #fca5a5;
-}
-
 QTabWidget::pane {
     border: 1px solid #1e293b;
-    background-color: #0f172a;
+    background-color: #0b1120;
     border-radius: 8px;
 }
 QTabBar::tab {
@@ -136,22 +125,27 @@ QTabBar::tab {
     color: #94a3b8;
     border: 1px solid #1e293b;
     border-bottom: none;
-    padding: 8px 16px;
-    margin-right: 4px;
+    padding: 7px 14px;
+    margin-right: 3px;
     border-top-left-radius: 6px;
     border-top-right-radius: 6px;
     font-weight: 600;
+    font-size: 12px;
 }
 QTabBar::tab:selected {
-    background-color: #0f172a;
+    background-color: #0b1120;
     color: #00f0ff;
     border-top: 2px solid #00f0ff;
 }
+QTabBar::tab:hover:!selected {
+    background-color: #0f172a;
+    color: #cbd5e1;
+}
 
 QSlider::groove:horizontal {
-    border: 1px solid #334155;
+    border: 1px solid #1e293b;
     height: 6px;
-    background: #1e293b;
+    background: #0f172a;
     border-radius: 3px;
 }
 QSlider::sub-page:horizontal {
@@ -161,21 +155,25 @@ QSlider::sub-page:horizontal {
 QSlider::handle:horizontal {
     background: #ffffff;
     border: 2px solid #00f0ff;
-    width: 16px;
-    margin-top: -6px;
-    margin-bottom: -6px;
-    border-radius: 8px;
+    width: 14px;
+    margin-top: -5px;
+    margin-bottom: -5px;
+    border-radius: 7px;
 }
 
-QComboBox, QLineEdit, QSpinBox {
-    background-color: #1e293b;
+QComboBox, QLineEdit, QSpinBox, QDoubleSpinBox {
+    background-color: #0f172a;
     border: 1px solid #334155;
     border-radius: 6px;
-    padding: 6px 10px;
+    padding: 5px 8px;
     color: #f8fafc;
 }
-QComboBox:focus, QLineEdit:focus, QSpinBox:focus {
+QComboBox:focus, QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
     border-color: #00f0ff;
+}
+QComboBox::drop-down {
+    border: none;
+    padding-right: 4px;
 }
 
 QTableWidget {
@@ -187,9 +185,53 @@ QTableWidget {
 QHeaderView::section {
     background-color: #0f172a;
     color: #38bdf8;
-    padding: 6px;
+    padding: 5px;
     border: 1px solid #1e293b;
     font-weight: bold;
+}
+
+QScrollBar:vertical {
+    border: none;
+    background: #080c14;
+    width: 7px;
+    margin: 0px;
+    border-radius: 3px;
+}
+QScrollBar::handle:vertical {
+    background: #1e293b;
+    min-height: 20px;
+    border-radius: 3px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #00f0ff;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+QScrollBar:horizontal {
+    border: none;
+    background: #080c14;
+    height: 7px;
+    margin: 0px;
+    border-radius: 3px;
+}
+QScrollBar::handle:horizontal {
+    background: #1e293b;
+    min-width: 20px;
+    border-radius: 3px;
+}
+QScrollBar::handle:horizontal:hover {
+    background: #00f0ff;
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    width: 0px;
+}
+
+QStatusBar {
+    background-color: #080c14;
+    color: #64748b;
+    border-top: 1px solid #1e293b;
+    font-size: 11px;
 }
 """
 
@@ -198,7 +240,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("ARK-BOT // Desktop Companion & Kinematics Commander")
-        self.resize(1280, 820)
+        self.resize(1120, 640)
+        self.setMinimumSize(850, 480)
         self.setStyleSheet(CYBER_QSS)
 
         # Set Window Icon using product logo
@@ -217,6 +260,16 @@ class MainWindow(QMainWindow):
         self.init_ui()
         self._refresh_serial_ports()
 
+        # USB Joystick / Gamepad Teleoperation Controller
+        self.joystick = JoystickController(self)
+        self.joystick.motion_command.connect(self._on_joystick_motion)
+        self.joystick.axes_changed.connect(self._on_joystick_axes)
+        self.joystick.device_connected.connect(self._on_joystick_connected)
+        self.joystick.device_disconnected.connect(self._on_joystick_disconnected)
+
+        # Initial Joystick Status Update
+        self._on_joystick_axes(0.0, 0.0, 0.0, 0.0)
+
         # 60 FPS LERP Animation Timer for Viewport
         self.anim_timer = QTimer(self)
         self.anim_timer.timeout.connect(self.viewport.advance_animation)
@@ -231,10 +284,10 @@ class MainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         root_layout = QVBoxLayout(central)
-        root_layout.setContentsMargins(12, 12, 12, 12)
-        root_layout.setSpacing(10)
+        root_layout.setContentsMargins(6, 4, 6, 4)
+        root_layout.setSpacing(6)
 
-        # 1. Top Connection Header Bar
+        # 1. Ultra-Slim Top Connection Bar (Flat 28px single-line strip)
         header_bar = self._create_header_bar()
         root_layout.addWidget(header_bar)
 
@@ -260,11 +313,17 @@ class MainWindow(QMainWindow):
         self.calibrator_panel.power_toggled.connect(self.worker.send_power)
         self.calibrator_panel.init_requested.connect(self.worker.send_init)
 
+        self.gyro_panel = GyroPanel()
+        self.gyro_panel.pid_changed.connect(lambda p: self.worker.send_imu_pid_params(**p))
+        self.gyro_panel.calibrate_requested.connect(self.worker.send_imu_calibrate)
+        self.gyro_panel.stabilize_toggled.connect(self.worker.send_imu_stabilize)
+
         self.telemetry_panel = TelemetryPanel()
 
-        self.tabs.addTab(self.commander_panel, "🎮 Locomotion Commander")
-        self.tabs.addTab(self.calibrator_panel, "🎯 Joint Calibrator")
-        self.tabs.addTab(self.telemetry_panel, "📊 Diagnostics & Telemetry")
+        self.tabs.addTab(self.commander_panel, "🎮 Commander")
+        self.tabs.addTab(self.calibrator_panel, "🎯 Calibrator")
+        self.tabs.addTab(self.gyro_panel, "🧭 Gyro PID")
+        self.tabs.addTab(self.telemetry_panel, "📊 Telemetry")
 
         splitter.addWidget(self.tabs)
         splitter.setStretchFactor(0, 3)
@@ -274,54 +333,43 @@ class MainWindow(QMainWindow):
         # 3. Status Bar
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
-        self.status_bar.showMessage("Ready. Connect via USB Serial or enter robot Wi-Fi IP.")
+        self.status_bar.showMessage("Ready. Select USB Serial port or Wi-Fi IP to connect.")
 
     def _create_header_bar(self):
         frame = QFrame()
-        frame.setStyleSheet("background-color: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 4px;")
+        frame.setFixedHeight(34)
+        frame.setStyleSheet("background-color: #0b1120; border: 1px solid #1e293b; border-radius: 6px;")
         layout = QHBoxLayout(frame)
-        layout.setContentsMargins(8, 6, 8, 6)
-        layout.setSpacing(12)
+        layout.setContentsMargins(8, 2, 8, 2)
+        layout.setSpacing(8)
 
-        # Brand Container (Product Logo + Text)
-        brand_widget = QWidget()
-        brand_widget.setStyleSheet("background: transparent; border: none;")
-        brand_layout = QHBoxLayout(brand_widget)
-        brand_layout.setContentsMargins(0, 0, 0, 0)
-        brand_layout.setSpacing(8)
+        # Brand Title
+        lbl_title = QLabel("⚡ ARK-BOT")
+        lbl_title.setStyleSheet("font-size: 13px; font-weight: 800; color: #00f0ff; letter-spacing: 1px; background: transparent; border: none;")
+        layout.addWidget(lbl_title)
 
-        # Product Logo Icon (Vector / Crisp PNG)
-        logo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logo", "logo_white_128.png")
-        if not os.path.exists(logo_path):
-            logo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logo", "White.png")
-
-        if os.path.exists(logo_path):
-            lbl_logo = QLabel()
-            lbl_logo.setStyleSheet("background: transparent; border: none;")
-            pix = QPixmap(logo_path).scaled(26, 26, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            lbl_logo.setPixmap(pix)
-            brand_layout.addWidget(lbl_logo)
-
-        lbl_title = QLabel("ARK-BOT")
-        lbl_title.setStyleSheet("font-size: 16px; font-weight: 800; color: #00f0ff; letter-spacing: 1.5px; background: transparent; border: none;")
-        brand_layout.addWidget(lbl_title)
-        layout.addWidget(brand_widget)
-
-        # Mode Selector
+        # Mode Selector (Compact)
         self.combo_mode = QComboBox()
-        self.combo_mode.addItems(["USB Serial", "Wi-Fi (HTTP)"])
+        self.combo_mode.addItems(["USB Serial", "Wi-Fi"])
+        self.combo_mode.setFixedHeight(24)
+        self.combo_mode.setStyleSheet("font-size: 11px; padding: 2px 6px;")
         self.combo_mode.currentIndexChanged.connect(self._on_mode_changed)
         layout.addWidget(self.combo_mode)
 
         # Serial Port Box
         self.serial_widget = QWidget()
+        self.serial_widget.setStyleSheet("background: transparent; border: none;")
         serial_layout = QHBoxLayout(self.serial_widget)
         serial_layout.setContentsMargins(0, 0, 0, 0)
-        serial_layout.setSpacing(6)
+        serial_layout.setSpacing(4)
 
         self.combo_ports = QComboBox()
-        self.combo_ports.setMinimumWidth(260)
-        self.btn_refresh = QPushButton("🔄 Refresh")
+        self.combo_ports.setFixedHeight(24)
+        self.combo_ports.setMinimumWidth(180)
+        self.combo_ports.setStyleSheet("font-size: 11px; padding: 2px 6px;")
+        self.btn_refresh = QPushButton("↻")
+        self.btn_refresh.setFixedSize(24, 24)
+        self.btn_refresh.setStyleSheet("padding: 0px; font-size: 13px; font-weight: bold;")
         self.btn_refresh.setToolTip("Rescan Serial Ports")
         self.btn_refresh.clicked.connect(self._refresh_serial_ports)
 
@@ -331,20 +379,24 @@ class MainWindow(QMainWindow):
 
         # Wi-Fi Box
         self.wifi_widget = QWidget()
+        self.wifi_widget.setStyleSheet("background: transparent; border: none;")
         wifi_layout = QHBoxLayout(self.wifi_widget)
         wifi_layout.setContentsMargins(0, 0, 0, 0)
-        wifi_layout.setSpacing(6)
+        wifi_layout.setSpacing(4)
 
         self.txt_ip = QLineEdit("arkbot.local")
         self.txt_ip.setPlaceholderText("IP or arkbot.local")
-        self.txt_ip.setMinimumWidth(180)
+        self.txt_ip.setFixedHeight(24)
+        self.txt_ip.setMinimumWidth(140)
+        self.txt_ip.setStyleSheet("font-size: 11px; padding: 2px 6px;")
         wifi_layout.addWidget(self.txt_ip)
         layout.addWidget(self.wifi_widget)
         self.wifi_widget.setVisible(False)
 
         # Connect Button
         self.btn_connect = QPushButton("⚡ CONNECT")
-        self.btn_connect.setStyleSheet("background-color: #0284c7; color: #ffffff; font-weight: bold;")
+        self.btn_connect.setFixedHeight(24)
+        self.btn_connect.setStyleSheet("background-color: #0284c7; color: #ffffff; font-weight: bold; font-size: 11px; padding: 2px 10px; border-radius: 4px;")
         self.btn_connect.clicked.connect(self._toggle_connection)
         layout.addWidget(self.btn_connect)
 
@@ -352,15 +404,17 @@ class MainWindow(QMainWindow):
 
         # Battery Voltage Badge
         self.lbl_vbat = QLabel("🔋 -- V")
+        self.lbl_vbat.setFixedHeight(22)
         self.lbl_vbat.setStyleSheet(
-            "background-color: #1e293b; color: #00f0ff; padding: 5px 10px; border-radius: 12px; font-weight: bold; font-size: 11px; border: 1px solid #334155;"
+            "background-color: #1e293b; color: #00f0ff; padding: 2px 8px; border-radius: 11px; font-weight: bold; font-size: 10px; border: 1px solid #334155;"
         )
         layout.addWidget(self.lbl_vbat)
 
         # Connection Status Pill
         self.lbl_status_pill = QLabel("DISCONNECTED")
+        self.lbl_status_pill.setFixedHeight(22)
         self.lbl_status_pill.setStyleSheet(
-            "background-color: #334155; color: #94a3b8; padding: 5px 12px; border-radius: 12px; font-weight: bold; font-size: 11px;"
+            "background-color: #334155; color: #94a3b8; padding: 2px 8px; border-radius: 11px; font-weight: bold; font-size: 10px;"
         )
         layout.addWidget(self.lbl_status_pill)
 
@@ -485,17 +539,38 @@ class MainWindow(QMainWindow):
         current_tab_idx = self.tabs.currentIndex()
         if current_tab_idx == 1:  # Calibrator tab active
             self.calibrator_panel.update_telemetry(telem)
-        elif current_tab_idx == 2:  # Diagnostics tab active
+        elif current_tab_idx == 2:  # Gyro PID tab active
+            self.gyro_panel.update_telemetry(telem)
+        elif current_tab_idx == 3:  # Diagnostics tab active
             self.telemetry_panel.update_telemetry(telem)
         else:
             # Background sync for other tabs
             self._bg_counter = getattr(self, '_bg_counter', 0) + 1
             if self._bg_counter % 8 == 0:
                 self.calibrator_panel.update_telemetry(telem)
+                self.gyro_panel.update_telemetry(telem)
                 self.telemetry_panel.update_telemetry(telem)
 
     def _on_log_event(self, level, msg):
         self.telemetry_panel.append_log(level, msg)
+
+    def _on_joystick_motion(self, action, steps, speed):
+        self.worker.send_action(action, steps, speed)
+        self.status_bar.showMessage(f"🎮 Joystick Action: {action} ({steps} steps, {speed:.1f}x speed)")
+
+    def _on_joystick_axes(self, rx, ry, lx, ly):
+        name = self.joystick.get_connected_device_name()
+        connected = self.joystick.is_connected()
+        self.commander_panel.update_joystick_hud(name, connected, rx, ry, lx, ly)
+
+    def _on_joystick_connected(self, name):
+        self.status_bar.showMessage(f"🎮 USB Gamepad Connected: {name}")
+        self.telemetry_panel.append_log("INFO", f"USB Gamepad connected: {name}")
+
+    def _on_joystick_disconnected(self):
+        self.status_bar.showMessage("🎮 USB Gamepad Disconnected")
+        self.telemetry_panel.append_log("WARN", "USB Gamepad disconnected")
+        self._on_joystick_axes(0.0, 0.0, 0.0, 0.0)
 
     def closeEvent(self, event):
         self.worker.disconnect_device()

@@ -17,7 +17,7 @@ class HorizonInstrument(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(140, 140)
+        self.setMinimumSize(90, 90)
         self.pitch = 0.0  # degrees (+ = nose up)
         self.roll = 0.0   # degrees (+ = right wing down / roll right)
         self.ready = False
@@ -179,6 +179,7 @@ class ArtificialHorizonCard(QWidget):
 
         # Dial Widget
         self.dial = HorizonInstrument(self)
+        self.dial.setFixedSize(110, 110)
         layout.addWidget(self.dial, alignment=Qt.AlignmentFlag.AlignCenter)
 
         # Digital Readout Badges
@@ -191,7 +192,7 @@ class ArtificialHorizonCard(QWidget):
         metrics_layout.addWidget(self.roll_badge)
         layout.addLayout(metrics_layout)
 
-        # Accel & Tare Row
+        # Accel, Balance & Tare Row
         bottom_layout = QHBoxLayout()
         self.accel_lbl = QLabel("ACC: 0.00, 0.00, 1.00g")
         self.accel_lbl.setStyleSheet("font-size: 10px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, monospace;")
@@ -199,7 +200,17 @@ class ArtificialHorizonCard(QWidget):
         bottom_layout.addStretch()
 
         from PySide6.QtWidgets import QPushButton
-        self.btn_zero = QPushButton("🎯 Zero IMU")
+        self.btn_stab = QPushButton("⚖️ Balance: ON")
+        self.btn_stab.setStyleSheet(
+            "QPushButton { background: #131b2e; border: 1px solid #00f0ff; color: #00f0ff; "
+            "border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 800; } "
+            "QPushButton:hover { background: #1e293b; border-color: #38bdf8; } "
+            "QPushButton:pressed { background: #00f0ff; color: #000; }"
+        )
+        self.btn_stab.clicked.connect(self._on_toggle_stab)
+        bottom_layout.addWidget(self.btn_stab)
+
+        self.btn_zero = QPushButton("🎯 Zero")
         self.btn_zero.setStyleSheet(
             "QPushButton { background: #131b2e; border: 1px solid #1e293b; color: #00f0ff; "
             "border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 800; } "
@@ -209,6 +220,8 @@ class ArtificialHorizonCard(QWidget):
         self.btn_zero.clicked.connect(self._on_zero_imu)
         bottom_layout.addWidget(self.btn_zero)
         layout.addLayout(bottom_layout)
+
+        self.stab_enabled = True
 
         self.setStyleSheet("""
             ArtificialHorizonCard {
@@ -239,6 +252,18 @@ class ArtificialHorizonCard(QWidget):
         if self.telemetry_client:
             self.telemetry_client.send_imu_calibrate()
 
+    def _on_toggle_stab(self):
+        self.stab_enabled = not self.stab_enabled
+        self.btn_stab.setText(f"⚖️ Balance: {'ON' if self.stab_enabled else 'OFF'}")
+        self.btn_stab.setStyleSheet(
+            f"QPushButton {{ background: #131b2e; border: 1px solid {'#00f0ff' if self.stab_enabled else '#475569'}; color: {'#00f0ff' if self.stab_enabled else '#94a3b8'}; "
+            "border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 800; } "
+            "QPushButton:hover { background: #1e293b; } "
+            "QPushButton:pressed { background: #00f0ff; color: #000; }"
+        )
+        if self.telemetry_client:
+            self.telemetry_client.send_imu_stabilize(self.stab_enabled)
+
     def update_telemetry(self, data: dict):
         if not isinstance(data, dict):
             return
@@ -263,6 +288,19 @@ class ArtificialHorizonCard(QWidget):
 
         self.accel_lbl.setText(f"ACC: {ax:.2f}, {ay:.2f}, {az:.2f}g")
 
+        # Stabilization State update
+        stab = data.get("stabilize", {})
+        if stab:
+            self.stab_enabled = bool(stab.get("enabled", True))
+            active = bool(stab.get("active", False))
+            self.btn_stab.setText(f"⚖️ Balance: {'ON' if self.stab_enabled else 'OFF'}")
+            self.btn_stab.setStyleSheet(
+                f"QPushButton {{ background: #131b2e; border: 1px solid {'#00f0ff' if self.stab_enabled else '#475569'}; color: {'#00f0ff' if self.stab_enabled else '#94a3b8'}; "
+                "border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 800; } "
+                "QPushButton:hover { background: #1e293b; } "
+                "QPushButton:pressed { background: #00f0ff; color: #000; }"
+            )
+
         if ready:
             self.status_badge.setText("READY")
             self.status_badge.setStyleSheet(
@@ -275,3 +313,9 @@ class ArtificialHorizonCard(QWidget):
                 "background: rgba(239, 68, 68, 0.15); color: #f87171; "
                 "border: 1px solid #dc2626; border-radius: 8px; padding: 2px 6px; font-size: 10px; font-weight: 800;"
             )
+
+
+# Alias for compatibility
+HorizonWidget = HorizonInstrument
+
+__all__ = ["HorizonInstrument", "ArtificialHorizonCard", "HorizonWidget"]

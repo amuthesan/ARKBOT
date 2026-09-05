@@ -11,6 +11,10 @@ import signal
 # Add current directory to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# Ensure dynamic linker flags on macOS
+if hasattr(sys, 'setdlopenflags'):
+    sys.setdlopenflags(os.RTLD_GLOBAL | os.RTLD_LAZY)
+
 try:
     from PySide6.QtWidgets import QApplication
     from PySide6.QtCore import Qt

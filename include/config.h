@@ -6,7 +6,7 @@
 // Project Branding & Metadata
 // ==========================================
 #define ROBOT_NAME        "ARK-BOT"
-#define ROBOT_VERSION     "v1.0.6"
+#define ROBOT_VERSION     "v2.0.0"
 
 
 
@@ -111,6 +111,18 @@ const float STAND_SEAT_SPEED  = 2.0f;
 #define SCREEN_WIDTH  128
 #define SCREEN_HEIGHT 64
 #define OLED_RESET    -1
+
+// ==========================================
+// Active Dynamic Horizon Stabilization (Closed-Loop IMU Leveling)
+// ==========================================
+#define DEFAULT_STABILIZATION_ENABLED  false   // Starts only when user clicks "Zero IMU"
+#define STABILIZATION_KP_PITCH         1.30f   // mm Z correction per degree of Pitch tilt (front/back)
+#define STABILIZATION_KP_ROLL          1.60f   // mm Z correction per degree of Roll tilt (side/side)
+#define STABILIZATION_KD_PITCH         0.035f  // Damping gain against gyro Y rate (deg/s)
+#define STABILIZATION_KD_ROLL          0.035f  // Damping gain against gyro X rate (deg/s)
+#define STABILIZATION_MAX_DZ           35.0f   // Maximum vertical offset per leg (+/- mm)
+#define STABILIZATION_DEADBAND_DEG     0.25f   // Deadband in degrees to suppress vibration jitter
+#define STABILIZATION_SMOOTH_ALPHA     0.28f   // Low-pass EMA smoothing coefficient (0.05 - 0.50)
 
 // ==========================================
 // Servo & PCA9685 Configuration

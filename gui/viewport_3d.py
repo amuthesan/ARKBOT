@@ -43,7 +43,7 @@ class Viewport3D(QWidget):
     """
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(480, 360)
+        self.setMinimumSize(320, 240)
         self.setFocusPolicy(Qt.StrongFocus)
 
         # Camera & View Transform
@@ -521,33 +521,109 @@ class Viewport3D(QWidget):
         painter.drawText(QPointF(sp3[0] + 10, sp3[1] - 4), short_names[leg_idx])
 
     def _draw_hud(self, painter, w, h):
-        # Controls info (Top-Left)
+        # 1. Camera Orbit HUD (Top-Left)
+        cam_box = QRectF(12, 12, 180, 48)
+        painter.setPen(QPen(QColor(30, 41, 59, 180), 1))
+        painter.setBrush(QBrush(QColor(15, 23, 42, 210)))
+        painter.drawRoundedRect(cam_box, 6, 6)
+
+        painter.setPen(QPen(QColor(0, 240, 255, 230)))
+        font_cam = QFont("Helvetica Neue", 9, QFont.Bold)
+        painter.setFont(font_cam)
+        painter.drawText(QRectF(18, 16, 170, 16), Qt.AlignLeft, f"ORBIT: {self.yaw:.0f}° | TILT: {self.pitch:.0f}°")
+
         painter.setPen(QPen(QColor(148, 163, 184, 180)))
-        font = QFont("Helvetica", 9)
-        painter.setFont(font)
+        font_sub = QFont("Helvetica Neue", 8)
+        painter.setFont(font_sub)
+        painter.drawText(QRectF(18, 32, 170, 22), Qt.AlignLeft, "L-Drag: Orbit | Scroll: Zoom")
 
-        hud_text = f"Yaw: {self.yaw:.1f}° | Pitch: {self.pitch:.1f}° | Zoom: {self.zoom*100:.0f}%\n" \
-                   f"L-Drag: Orbit | R-Drag/Wheel: Zoom | Shift-Drag: Pan | 2xClick: Reset"
-        painter.drawText(QRectF(14, 14, w - 28, 40), Qt.AlignLeft | Qt.AlignTop, hud_text)
+        # 2. Integrated Artificial Horizon Avionics Dial (Top-Right HUD)
+        horizon_r = 42.0
+        hud_cx = w - horizon_r - 18.0
+        hud_cy = horizon_r + 18.0
 
-        # Live Robot Mode & Kinematics Stance Height (Bottom-Left)
-        badge_rect = QRectF(14, h - 54, 240, 42)
-        painter.setPen(QPen(QColor(0, 240, 255, 80), 1.0))
+        # Dial Clipping Circle
+        dial_rect = QRectF(hud_cx - horizon_r, hud_cy - horizon_r, horizon_r * 2, horizon_r * 2)
+
+        painter.save()
+        from PySide6.QtGui import QPainterPath
+        clip_path = QPainterPath()
+        clip_path.addEllipse(dial_rect)
+        painter.setClipPath(clip_path)
+
+        # Background base
+        painter.fillRect(dial_rect, QColor("#080c14"))
+
+        if self.imu_ready:
+            # Transform by IMU attitude
+            painter.translate(hud_cx, hud_cy)
+            painter.rotate(-self.display_roll)
+
+            px_per_deg = horizon_r / 35.0
+            pitch_px = self.display_pitch * px_per_deg
+
+            # Sky (Electric Blue)
+            painter.fillRect(QRectF(-horizon_r * 2, -horizon_r * 2 + pitch_px, horizon_r * 4, horizon_r * 2), QColor("#0284c7"))
+            # Earth (Slate Amber)
+            painter.fillRect(QRectF(-horizon_r * 2, pitch_px, horizon_r * 4, horizon_r * 2), QColor("#78350f"))
+
+            # White Horizon Separator
+            painter.setPen(QPen(QColor("#ffffff"), 2.0))
+            painter.drawLine(QPointF(-horizon_r * 2, pitch_px), QPointF(horizon_r * 2, pitch_px))
+
+            # Pitch Ladder (+/- 20 deg)
+            for deg in [-20, 20]:
+                ly = pitch_px - (deg * px_per_deg)
+                painter.setPen(QPen(QColor(255, 255, 255, 180), 1.2))
+                painter.drawLine(QPointF(-10, ly), QPointF(10, ly))
+        else:
+            painter.setPen(QPen(QColor("#64748b")))
+            painter.setFont(QFont("Helvetica Neue", 8, QFont.Bold))
+            painter.drawText(dial_rect, Qt.AlignCenter, "IMU\nOFFLINE")
+
+        painter.restore()
+
+        # Outer Neon Bezel
+        painter.save()
+        painter.setPen(QPen(QColor(0, 240, 255, 220), 2.0))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawEllipse(dial_rect)
+
+        # Center Aircraft Reference Crosshair
+        painter.setPen(QPen(QColor("#facc15"), 2.0))
+        painter.drawLine(QPointF(hud_cx - 16, hud_cy), QPointF(hud_cx - 6, hud_cy))
+        painter.drawLine(QPointF(hud_cx + 16, hud_cy), QPointF(hud_cx + 6, hud_cy))
+        painter.drawEllipse(QPointF(hud_cx, hud_cy), 2, 2)
+        painter.restore()
+
+        # Digital Attitude Readouts (Below Dial)
+        att_box = QRectF(w - 110, hud_cy + horizon_r + 6, 96, 28)
+        painter.setPen(QPen(QColor(30, 41, 59, 180), 1))
+        painter.setBrush(QBrush(QColor(15, 23, 42, 210)))
+        painter.drawRoundedRect(att_box, 4, 4)
+
+        painter.setPen(QPen(QColor(0, 240, 255, 230)))
+        painter.setFont(QFont("Menlo", 8, QFont.Bold))
+        painter.drawText(att_box, Qt.AlignCenter, f"P:{self.display_pitch:+.1f}° R:{self.display_roll:+.1f}°")
+
+        # 3. Live Robot Mode & Kinematics Stance Badge (Bottom-Left)
+        badge_rect = QRectF(12, h - 48, 220, 36)
+        painter.setPen(QPen(QColor(0, 240, 255, 60), 1.0))
         painter.setBrush(QBrush(QColor(10, 15, 25, 220)))
         painter.drawRoundedRect(badge_rect, 6, 6)
 
         painter.setPen(QPen(QColor(0, 240, 255, 240)))
-        font_badge = QFont("Helvetica", 10, QFont.Bold)
+        font_badge = QFont("Helvetica Neue", 9, QFont.Bold)
         painter.setFont(font_badge)
-        painter.drawText(QRectF(22, h - 50, 220, 18), Qt.AlignLeft, f"MODE: {self.robot_mode}")
+        painter.drawText(QRectF(20, h - 45, 200, 16), Qt.AlignLeft, f"MODE: {self.robot_mode}")
 
         painter.setPen(QPen(QColor(16, 185, 129 if self.pca_ready else 239, 68 if not self.pca_ready else 185, 68 if not self.pca_ready else 129)))
-        font_sub = QFont("Helvetica", 8)
-        painter.setFont(font_sub)
-        status_text = "PCA9685 READY" if self.pca_ready else "PCA9685 OFFLINE"
+        font_status = QFont("Helvetica Neue", 8)
+        painter.setFont(font_status)
+        status_text = "PCA9685 ONLINE" if self.pca_ready else "PCA9685 OFFLINE"
         if self.moving:
-            status_text += " [ACTION RUNNING]"
+            status_text += " • ACTION ACTIVE"
         if not self.telemetry_active:
-            status_text = "OFFLINE (CONNECT TO VIEW LIVE)"
+            status_text = "OFFLINE • CONNECT TO VIEW"
             painter.setPen(QPen(QColor(148, 163, 184)))
-        painter.drawText(QRectF(22, h - 30, 220, 16), Qt.AlignLeft, status_text)
+        painter.drawText(QRectF(20, h - 28, 200, 14), Qt.AlignLeft, status_text)

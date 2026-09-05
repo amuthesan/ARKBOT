@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
 """
 ARK-BOT Companion GUI - Locomotion Commander Panel
-Provides high-level quadruped action triggers (gait locomotion, 180° turns, postures, gestures).
+Provides ergonomic quadruped action triggers (gait locomotion, 180° turns, postures, ballistic jumps, gestures).
 """
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QPushButton, QLabel, QSlider, QSpinBox, QGroupBox, QFrame
+    QPushButton, QLabel, QSlider, QSpinBox, QGroupBox, QFrame, QScrollArea
 )
 from PySide6.QtCore import Qt, Signal
-
-try:
-    from horizon_widget import ArtificialHorizonCard
-except ImportError:
-    from ..horizon_widget import ArtificialHorizonCard
 
 
 class CommanderPanel(QWidget):
     """
-    Control panel for high-level robot locomotion, stance, gestures, and attitude instrument.
+    Control panel for high-level robot locomotion, stance, gestures, and maneuvers.
     """
     action_requested = Signal(str, int, float)  # (action_name, steps, speed)
     height_requested = Signal(str)              # (height_profile: "low" | "normal" | "high")
@@ -30,189 +25,244 @@ class CommanderPanel(QWidget):
         self.init_ui()
 
     def init_ui(self):
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(12, 12, 12, 12)
-        main_layout.setSpacing(14)
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(6, 6, 6, 6)
 
-        # 0. Artificial Horizon Attitude Instrument
-        self.horizon_card = ArtificialHorizonCard(self.telemetry_client, self)
-        main_layout.addWidget(self.horizon_card)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setStyleSheet("background: transparent;")
 
-        # 1. Postures & Emergency Stop
-        posture_group = QGroupBox("CORE POSTURES & ELEVATION")
-        posture_layout = QGridLayout(posture_group)
-        posture_layout.setSpacing(10)
+        container = QWidget()
+        main_layout = QVBoxLayout(container)
+        main_layout.setContentsMargins(6, 6, 6, 6)
+        main_layout.setSpacing(12)
 
-        self.btn_stand = QPushButton("🧍 STAND (-100mm)")
-        self.btn_stand.setObjectName("btn_stand")
-        self.btn_stand.clicked.connect(lambda: self._trigger_action("stand"))
+        # ============================================================
+        # 1. LOCOMOTION & GAIT COMMANDER CARD
+        # ============================================================
+        loco_group = QGroupBox("🎮 LOCOMOTION & GAIT DYNAMICS")
+        loco_layout = QVBoxLayout(loco_group)
+        loco_layout.setSpacing(10)
 
-        self.btn_stand_high = QPushButton("🦒 STAND HIGH (-130mm)")
-        self.btn_stand_high.setObjectName("btn_stand_high")
-        self.btn_stand_high.setStyleSheet(
-            "background-color: #0f766e; border: 1px solid #14b8a6; color: #ccfbf1; font-weight: bold;"
-        )
-        self.btn_stand_high.clicked.connect(lambda: self._trigger_action("stand_high"))
-
-        self.btn_sit = QPushButton("🪑 SIT (-56mm)")
-        self.btn_sit.setObjectName("btn_sit")
-        self.btn_sit.clicked.connect(lambda: self._trigger_action("sit"))
-
-        self.btn_stop = QPushButton("🛑 EMERGENCY STOP")
-        self.btn_stop.setObjectName("btn_stop")
-        self.btn_stop.clicked.connect(lambda: self._trigger_action("stop"))
-
-        posture_layout.addWidget(self.btn_stand, 0, 0)
-        posture_layout.addWidget(self.btn_stand_high, 0, 1)
-        posture_layout.addWidget(self.btn_sit, 1, 0)
-        posture_layout.addWidget(self.btn_stop, 1, 1)
-        main_layout.addWidget(posture_group)
-
-        # 2. Locomotion D-Pad with Dynamic Walking Height Selection
-        dpad_group = QGroupBox("LOCOMOTION D-PAD (DYNAMIC WALKING HEIGHT)")
-        dpad_layout = QGridLayout(dpad_group)
-        dpad_layout.setSpacing(10)
-
-        # Walking Height Selector Sub-bar
-        height_container = QWidget()
-        height_layout = QHBoxLayout(height_container)
-        height_layout.setContentsMargins(0, 0, 0, 6)
-        height_layout.setSpacing(8)
-
-        lbl_hgt = QLabel("Walk Height:")
-        lbl_hgt.setStyleSheet("color: #38bdf8; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;")
-        height_layout.addWidget(lbl_hgt)
+        # Walking Height Segmented Selector
+        height_row = QHBoxLayout()
+        height_row.setSpacing(6)
+        lbl_hgt = QLabel("STANCE:")
+        lbl_hgt.setStyleSheet("color: #38bdf8; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;")
+        height_row.addWidget(lbl_hgt)
 
         self.btn_hgt_low = QPushButton("🔻 Low (-80mm)")
-        self.btn_hgt_low.setObjectName("btn_hgt_low")
-        self.btn_hgt_low.clicked.connect(lambda: self._set_walk_height("low"))
-
         self.btn_hgt_normal = QPushButton("🚶 Normal (-100mm)")
-        self.btn_hgt_normal.setObjectName("btn_hgt_normal")
-        self.btn_hgt_normal.clicked.connect(lambda: self._set_walk_height("normal"))
-
         self.btn_hgt_high = QPushButton("🔺 High (-125mm)")
-        self.btn_hgt_high.setObjectName("btn_hgt_high")
+
+        for btn in [self.btn_hgt_low, self.btn_hgt_normal, self.btn_hgt_high]:
+            btn.setFixedHeight(28)
+            btn.setCursor(Qt.PointingHandCursor)
+
+        self.btn_hgt_low.clicked.connect(lambda: self._set_walk_height("low"))
+        self.btn_hgt_normal.clicked.connect(lambda: self._set_walk_height("normal"))
         self.btn_hgt_high.clicked.connect(lambda: self._set_walk_height("high"))
 
-        for b in [self.btn_hgt_low, self.btn_hgt_normal, self.btn_hgt_high]:
-            b.setMinimumHeight(32)
-            b.setCursor(Qt.PointingHandCursor)
+        height_row.addWidget(self.btn_hgt_low)
+        height_row.addWidget(self.btn_hgt_normal)
+        height_row.addWidget(self.btn_hgt_high)
+        loco_layout.addLayout(height_row)
 
-        height_layout.addWidget(self.btn_hgt_low)
-        height_layout.addWidget(self.btn_hgt_normal)
-        height_layout.addWidget(self.btn_hgt_high)
-        dpad_layout.addWidget(height_container, 0, 0, 1, 3)
+        # Directional D-Pad Layout
+        dpad_grid = QGridLayout()
+        dpad_grid.setSpacing(6)
 
-        # D-Pad Movement Buttons
         self.btn_fwd = QPushButton("▲ FORWARD")
         self.btn_fwd.setObjectName("btn_fwd")
+        self.btn_fwd.setFixedHeight(34)
         self.btn_fwd.clicked.connect(lambda: self._trigger_action("forward"))
 
         self.btn_left = QPushButton("◄ TURN LEFT")
         self.btn_left.setObjectName("btn_left")
+        self.btn_left.setFixedHeight(34)
         self.btn_left.clicked.connect(lambda: self._trigger_action("turn_left"))
 
         self.btn_center = QPushButton("■ BRAKE")
         self.btn_center.setObjectName("btn_brake")
+        self.btn_center.setFixedHeight(34)
+        self.btn_center.setStyleSheet("background-color: #450a0a; border: 1px solid #ef4444; color: #fca5a5; font-weight: bold;")
         self.btn_center.clicked.connect(lambda: self._trigger_action("stop"))
 
         self.btn_right = QPushButton("TURN RIGHT ►")
         self.btn_right.setObjectName("btn_right")
+        self.btn_right.setFixedHeight(34)
         self.btn_right.clicked.connect(lambda: self._trigger_action("turn_right"))
 
         self.btn_back = QPushButton("▼ BACKWARD")
         self.btn_back.setObjectName("btn_back")
+        self.btn_back.setFixedHeight(34)
         self.btn_back.clicked.connect(lambda: self._trigger_action("backward"))
 
-        # Grid placement
-        dpad_layout.addWidget(self.btn_fwd, 1, 1)
-        dpad_layout.addWidget(self.btn_left, 2, 0)
-        dpad_layout.addWidget(self.btn_center, 2, 1)
-        dpad_layout.addWidget(self.btn_right, 2, 2)
-        dpad_layout.addWidget(self.btn_back, 3, 1)
+        dpad_grid.addWidget(self.btn_fwd, 0, 1)
+        dpad_grid.addWidget(self.btn_left, 1, 0)
+        dpad_grid.addWidget(self.btn_center, 1, 1)
+        dpad_grid.addWidget(self.btn_right, 1, 2)
+        dpad_grid.addWidget(self.btn_back, 2, 1)
+        loco_layout.addLayout(dpad_grid)
 
-        for btn in [self.btn_fwd, self.btn_left, self.btn_center, self.btn_right, self.btn_back]:
-            btn.setMinimumHeight(42)
+        # Inline Gait Speed & Step Stepper
+        tuning_row = QHBoxLayout()
+        tuning_row.setSpacing(10)
 
-        self._refresh_height_ui()
-        main_layout.addWidget(dpad_group)
-
-        # 3. 180° U-Turn Rotation Buttons
-        turn180_group = QGroupBox("🔄 180° REVERSE ROTATION (U-TURN)")
-        turn180_layout = QHBoxLayout(turn180_group)
-        turn180_layout.setSpacing(12)
-
-        self.btn_turn180_left = QPushButton("⟲ 180° TURN LEFT")
-        self.btn_turn180_left.setObjectName("btn_turn180_left")
-        self.btn_turn180_left.setMinimumHeight(42)
-        self.btn_turn180_left.setStyleSheet(
-            "background-color: #1e1b4b; border: 1px solid #818cf8; color: #c7d2fe; font-weight: bold; font-size: 13px;"
-        )
-        self.btn_turn180_left.clicked.connect(lambda: self._trigger_action("turn_180_left", custom_steps=8))
-
-        self.btn_turn180_right = QPushButton("⟳ 180° TURN RIGHT")
-        self.btn_turn180_right.setObjectName("btn_turn180_right")
-        self.btn_turn180_right.setMinimumHeight(42)
-        self.btn_turn180_right.setStyleSheet(
-            "background-color: #1e1b4b; border: 1px solid #818cf8; color: #c7d2fe; font-weight: bold; font-size: 13px;"
-        )
-        self.btn_turn180_right.clicked.connect(lambda: self._trigger_action("turn_180_right", custom_steps=8))
-
-        turn180_layout.addWidget(self.btn_turn180_left)
-        turn180_layout.addWidget(self.btn_turn180_right)
-        main_layout.addWidget(turn180_group)
-
-        # 4. Interactive Gestures
-        gesture_group = QGroupBox("SPECIAL GESTURES")
-        gesture_layout = QHBoxLayout(gesture_group)
-        gesture_layout.setSpacing(10)
-
-        self.btn_shake = QPushButton("🤝 HAND SHAKE")
-        self.btn_shake.setObjectName("btn_shake")
-        self.btn_shake.clicked.connect(lambda: self._trigger_action("hand_shake"))
-
-        self.btn_wave = QPushButton("👋 HAND WAVE")
-        self.btn_wave.setObjectName("btn_wave")
-        self.btn_wave.clicked.connect(lambda: self._trigger_action("hand_wave"))
-
-        gesture_layout.addWidget(self.btn_shake)
-        gesture_layout.addWidget(self.btn_wave)
-        main_layout.addWidget(gesture_group)
-
-        # 5. Gait Parameters (Steps & Speed)
-        params_group = QGroupBox("GAIT PARAMETERS")
-        params_layout = QVBoxLayout(params_group)
-
-        # Step count
-        step_row = QHBoxLayout()
-        step_lbl = QLabel("Step Cycles:")
+        step_lbl = QLabel("Steps:")
+        step_lbl.setStyleSheet("font-weight: bold; font-size: 11px; color: #94a3b8;")
         self.step_spin = QSpinBox()
-        self.step_spin.setRange(1, 20)
+        self.step_spin.setRange(1, 25)
         self.step_spin.setValue(1)
-        step_row.addWidget(step_lbl)
-        step_row.addWidget(self.step_spin)
-        params_layout.addLayout(step_row)
+        self.step_spin.setFixedWidth(55)
 
-        # Speed slider
-        speed_row = QHBoxLayout()
-        speed_lbl = QLabel("Gait Speed Multiplier:")
+        speed_lbl = QLabel("Speed:")
+        speed_lbl.setStyleSheet("font-weight: bold; font-size: 11px; color: #94a3b8;")
         self.speed_slider = QSlider(Qt.Horizontal)
         self.speed_slider.setRange(5, 20)
         self.speed_slider.setValue(10)
         self.speed_val_lbl = QLabel("1.0x")
+        self.speed_val_lbl.setStyleSheet("color: #00f0ff; font-weight: 800; font-size: 11px; min-width: 32px;")
 
         self.speed_slider.valueChanged.connect(
             lambda v: self.speed_val_lbl.setText(f"{v/10.0:.1f}x")
         )
 
-        speed_row.addWidget(speed_lbl)
-        speed_row.addWidget(self.speed_slider)
-        speed_row.addWidget(self.speed_val_lbl)
-        params_layout.addLayout(speed_row)
+        tuning_row.addWidget(step_lbl)
+        tuning_row.addWidget(self.step_spin)
+        tuning_row.addWidget(speed_lbl)
+        tuning_row.addWidget(self.speed_slider)
+        tuning_row.addWidget(self.speed_val_lbl)
+        loco_layout.addLayout(tuning_row)
 
-        main_layout.addWidget(params_group)
+        main_layout.addWidget(loco_group)
+
+        # ============================================================
+        # 2. TACTICAL MANEUVER & ACTION DECK (2-COLUMN BALANCED GRID)
+        # ============================================================
+        deck_group = QGroupBox("⚡ TACTICAL MANEUVERS & TELEOPERATION")
+        deck_layout = QGridLayout(deck_group)
+        deck_layout.setSpacing(8)
+
+        # --- Column 1: Core Stance & Reverse Turns ---
+        self.btn_stand = QPushButton("🧍 STAND (-100mm)")
+        self.btn_stand.setObjectName("btn_stand")
+        self.btn_stand.setFixedHeight(32)
+        self.btn_stand.clicked.connect(lambda: self._trigger_action("stand"))
+
+        self.btn_stand_ease = QPushButton("🧘 STAND AT EASE")
+        self.btn_stand_ease.setObjectName("btn_stand_ease")
+        self.btn_stand_ease.setFixedHeight(32)
+        self.btn_stand_ease.setStyleSheet("background-color: #3b0764; border: 1px solid #a855f7; color: #f3e8ff; font-weight: bold;")
+        self.btn_stand_ease.clicked.connect(lambda: self._trigger_action("stand_ease"))
+
+        self.btn_sit = QPushButton("🪑 SIT / REST (-56mm)")
+        self.btn_sit.setObjectName("btn_sit")
+        self.btn_sit.setFixedHeight(32)
+        self.btn_sit.clicked.connect(lambda: self._trigger_action("sit"))
+
+        self.btn_turn180_left = QPushButton("⟲ 180° TURN LEFT")
+        self.btn_turn180_left.setFixedHeight(32)
+        self.btn_turn180_left.setStyleSheet("background-color: #1e1b4b; border: 1px solid #818cf8; color: #c7d2fe; font-weight: bold;")
+        self.btn_turn180_left.clicked.connect(lambda: self._trigger_action("turn_180_left", custom_steps=8))
+
+        self.btn_turn180_right = QPushButton("⟳ 180° TURN RIGHT")
+        self.btn_turn180_right.setFixedHeight(32)
+        self.btn_turn180_right.setStyleSheet("background-color: #1e1b4b; border: 1px solid #818cf8; color: #c7d2fe; font-weight: bold;")
+        self.btn_turn180_right.clicked.connect(lambda: self._trigger_action("turn_180_right", custom_steps=8))
+
+        # Row placement - Column 0
+        deck_layout.addWidget(self.btn_stand, 0, 0)
+        deck_layout.addWidget(self.btn_stand_ease, 1, 0)
+        deck_layout.addWidget(self.btn_sit, 2, 0)
+        deck_layout.addWidget(self.btn_turn180_left, 3, 0)
+        deck_layout.addWidget(self.btn_turn180_right, 4, 0)
+
+        # --- Column 1: USB Joystick Teleoperation HUD & Gestures ---
+        joy_frame = QFrame()
+        joy_frame.setStyleSheet("background-color: #070a0f; border: 1px solid #1e293b; border-radius: 6px; padding: 4px;")
+        joy_layout = QVBoxLayout(joy_frame)
+        joy_layout.setContentsMargins(6, 4, 6, 4)
+        joy_layout.setSpacing(4)
+
+        self.lbl_joy_status = QLabel("🎮 USB Gamepad: Scanning...")
+        self.lbl_joy_status.setStyleSheet("color: #00f0ff; font-size: 11px; font-weight: bold;")
+
+        self.lbl_joy_drive = QLabel("Right Stick: ↕ IDLE (0.0x)")
+        self.lbl_joy_drive.setStyleSheet("color: #94a3b8; font-size: 10px; font-family: monospace;")
+
+        self.lbl_joy_yaw = QLabel("Left Stick:  ↔ YAW CENTER")
+        self.lbl_joy_yaw.setStyleSheet("color: #94a3b8; font-size: 10px; font-family: monospace;")
+
+        joy_layout.addWidget(self.lbl_joy_status)
+        joy_layout.addWidget(self.lbl_joy_drive)
+        joy_layout.addWidget(self.lbl_joy_yaw)
+
+        gesture_row = QHBoxLayout()
+        gesture_row.setSpacing(6)
+        self.btn_shake = QPushButton("🤝 SHAKE")
+        self.btn_shake.setFixedHeight(30)
+        self.btn_shake.clicked.connect(lambda: self._trigger_action("hand_shake"))
+        self.btn_wave = QPushButton("👋 WAVE")
+        self.btn_wave.setFixedHeight(30)
+        self.btn_wave.clicked.connect(lambda: self._trigger_action("hand_wave"))
+        gesture_row.addWidget(self.btn_shake)
+        gesture_row.addWidget(self.btn_wave)
+
+        self.btn_stop = QPushButton("🛑 EMERGENCY STOP")
+        self.btn_stop.setObjectName("btn_stop")
+        self.btn_stop.setFixedHeight(32)
+        self.btn_stop.clicked.connect(lambda: self._trigger_action("stop"))
+
+        # Row placement - Column 1
+        deck_layout.addWidget(joy_frame, 0, 1, 3, 1)
+        deck_layout.addLayout(gesture_row, 3, 1)
+        deck_layout.addWidget(self.btn_stop, 4, 1)
+
+        main_layout.addWidget(deck_group)
         main_layout.addStretch()
+
+        self._refresh_height_ui()
+
+        scroll.setWidget(container)
+        root_layout.addWidget(scroll)
+
+    def update_joystick_hud(self, name: str, connected: bool, rx: float, ry: float, lx: float, ly: float):
+        if not connected:
+            self.lbl_joy_status.setText("🎮 USB Gamepad: Not Detected")
+            self.lbl_joy_status.setStyleSheet("color: #64748b; font-size: 11px; font-weight: bold;")
+            self.lbl_joy_drive.setText("Right Stick: ↕ Plug in controller")
+            self.lbl_joy_yaw.setText("Left Stick:  ↔ For dual-stick control")
+            return
+
+        self.lbl_joy_status.setText(f"🎮 {name[:24]}")
+        self.lbl_joy_status.setStyleSheet("color: #10b981; font-size: 11px; font-weight: bold;")
+
+        # Right Stick (Drive & Speed)
+        if abs(ry) >= 0.15:
+            direction = "FWD" if ry < 0 else "BACK"
+            speed = 0.6 + ((abs(ry) - 0.15) / 0.85) * 1.9
+            self.lbl_joy_drive.setText(f"Right Stick: ↕ {direction} ({speed:.1f}x)")
+            self.lbl_joy_drive.setStyleSheet("color: #00f0ff; font-size: 10px; font-weight: bold; font-family: monospace;")
+        elif abs(rx) >= 0.15:
+            direction = "LEFT" if rx < 0 else "RIGHT"
+            speed = 0.6 + ((abs(rx) - 0.15) / 0.85) * 1.6
+            self.lbl_joy_drive.setText(f"Right Stick: ↔ {direction} ({speed:.1f}x)")
+            self.lbl_joy_drive.setStyleSheet("color: #00f0ff; font-size: 10px; font-weight: bold; font-family: monospace;")
+        else:
+            self.lbl_joy_drive.setText("Right Stick: ↕ IDLE (0.0x)")
+            self.lbl_joy_drive.setStyleSheet("color: #94a3b8; font-size: 10px; font-family: monospace;")
+
+        # Left Stick (Yaw Rotation)
+        if abs(lx) >= 0.15:
+            direction = "TURN L" if lx < 0 else "TURN R"
+            rate = 0.8 + ((abs(lx) - 0.15) / 0.85) * 1.8
+            self.lbl_joy_yaw.setText(f"Left Stick:  ↔ {direction} ({rate:.1f}x)")
+            self.lbl_joy_yaw.setStyleSheet("color: #a855f7; font-size: 10px; font-weight: bold; font-family: monospace;")
+        else:
+            self.lbl_joy_yaw.setText("Left Stick:  ↔ YAW CENTER")
+            self.lbl_joy_yaw.setStyleSheet("color: #94a3b8; font-size: 10px; font-family: monospace;")
 
     def _set_walk_height(self, height_profile):
         self.current_walk_height = height_profile
@@ -241,7 +291,6 @@ class CommanderPanel(QWidget):
     def update_telemetry(self, data: dict):
         if not data:
             return
-        if hasattr(self, 'horizon_card') and self.horizon_card:
-            self.horizon_card.update_telemetry(data)
         if "walk_height" in data:
             self.update_walk_height(data["walk_height"])
+

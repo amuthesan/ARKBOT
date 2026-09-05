@@ -8,6 +8,7 @@
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
 #include <ESPmDNS.h>
+#include "esp_private/brownout.h"
 
 #include "config.h"
 #include "web_page.h"
@@ -19,6 +20,9 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(PCA9685_I2C_ADDRESS);
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 WebServer server(80);
 Preferences preferences;
+
+// Global FreeRTOS Mutex for Thread-Safe I2C Hardware Bus Access
+SemaphoreHandle_t i2cMutex = NULL;
 
 // ==========================================
 // ARK-BOT Kinematics Geometry Dimensions
@@ -101,6 +105,17 @@ float imuRollOffset = 0.0f;
 float imuGxOffset = 0.0f, imuGyOffset = 0.0f, imuGzOffset = 0.0f;
 unsigned long lastImuSampleMicros = 0;
 
+// Active Dynamic Horizon Stabilization (Closed-Loop IMU Leveling)
+bool stabilizationEnabled = DEFAULT_STABILIZATION_ENABLED;
+float stabKpPitch = STABILIZATION_KP_PITCH;
+float stabKpRoll = STABILIZATION_KP_ROLL;
+float stabKdPitch = STABILIZATION_KD_PITCH;
+float stabKdRoll = STABILIZATION_KD_ROLL;
+float stabMaxDz = STABILIZATION_MAX_DZ;
+float stabDeadband = STABILIZATION_DEADBAND_DEG;
+float stabSmoothAlpha = STABILIZATION_SMOOTH_ALPHA;
+float currentStabDz[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
 // Kinematics active flag: ONLY true when running an action (Stand, Sit, Walk, etc.)
 // When in Calibration mode, this is false so calibration 90° and sliders are NEVER overwritten!
 volatile bool kinematicsActive = false;
@@ -120,6 +135,12 @@ bool probeI2C(uint8_t address);
 void initMPU6050();
 void sampleMPU6050();
 void calibrateMPU6050();
+void initStabilization();
+void handleCommander();
+void handleCalib();
+void handleGyro();
+void handleSetup();
+void handleStabilize();
 void sampleBatteryVoltage();
 void playStepChime();
 void playReadyChime();
@@ -134,6 +155,8 @@ void wait_reach(int leg);
 void wait_all_reach();
 bool is_stand();
 void stand();
+void stand_at_ease();
+void stand_high(float target_z);
 void sit();
 void step_forward(unsigned int step);
 void step_back(unsigned int step);
@@ -143,6 +166,8 @@ void body_left(int i);
 void body_right(int i);
 void hand_wave(int i);
 void hand_shake(int i);
+void robot_jump(int level);
+void playJumpChime(int level);
 void executeAction(const String& act, int steps, float spd);
 void parseSerialCommand(const String& cmd);
 void calibrateAllServos(bool sequential);
@@ -285,16 +310,27 @@ void sampleMPU6050() {
         return;
     }
 
+    if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(15)) != pdTRUE) {
+        return; // Bus busy, skip this tick to prevent collision
+    }
+
     // Burst read 14 bytes starting at 0x3B (ACCEL_XOUT_H)
     Wire.beginTransmission(imuAddress);
     Wire.write(0x3B);
-    if (Wire.endTransmission(false) != 0) {
-        imuReady = false;
+    uint8_t txErr = Wire.endTransmission(false);
+    if (txErr != 0) {
+        if (i2cMutex) xSemaphoreGive(i2cMutex);
+        static int imuTxFails = 0;
+        if (++imuTxFails > 20) {
+            imuReady = false;
+            imuTxFails = 0;
+        }
         return;
     }
 
-    if (Wire.requestFrom((uint8_t)imuAddress, (size_t)14) != 14) {
-        imuReady = false;
+    size_t bytesRead = Wire.requestFrom((uint8_t)imuAddress, (size_t)14);
+    if (bytesRead != 14) {
+        if (i2cMutex) xSemaphoreGive(i2cMutex);
         return;
     }
 
@@ -305,6 +341,8 @@ void sampleMPU6050() {
     int16_t rawGx = (Wire.read() << 8) | Wire.read();
     int16_t rawGy = (Wire.read() << 8) | Wire.read();
     int16_t rawGz = (Wire.read() << 8) | Wire.read();
+
+    if (i2cMutex) xSemaphoreGive(i2cMutex);
 
     #if defined(IMU_MOUNT_YAW_180) && IMU_MOUNT_YAW_180
     rawAx = -rawAx;
@@ -352,31 +390,34 @@ void calibrateMPU6050() {
     const int SAMPLES = 80;
 
     for (int i = 0; i < SAMPLES; i++) {
-        Wire.beginTransmission(imuAddress);
-        Wire.write(0x3B);
-        Wire.endTransmission(false);
-        if (Wire.requestFrom((uint8_t)imuAddress, (size_t)14) == 14) {
-            int16_t ax = (Wire.read() << 8) | Wire.read();
-            int16_t ay = (Wire.read() << 8) | Wire.read();
-            int16_t az = (Wire.read() << 8) | Wire.read();
-            Wire.read(); Wire.read();
-            int16_t gx = (Wire.read() << 8) | Wire.read();
-            int16_t gy = (Wire.read() << 8) | Wire.read();
-            int16_t gz = (Wire.read() << 8) | Wire.read();
+        if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+            Wire.beginTransmission(imuAddress);
+            Wire.write(0x3B);
+            Wire.endTransmission(false);
+            if (Wire.requestFrom((uint8_t)imuAddress, (size_t)14) == 14) {
+                int16_t ax = (Wire.read() << 8) | Wire.read();
+                int16_t ay = (Wire.read() << 8) | Wire.read();
+                int16_t az = (Wire.read() << 8) | Wire.read();
+                Wire.read(); Wire.read();
+                int16_t gx = (Wire.read() << 8) | Wire.read();
+                int16_t gy = (Wire.read() << 8) | Wire.read();
+                int16_t gz = (Wire.read() << 8) | Wire.read();
 
-            #if defined(IMU_MOUNT_YAW_180) && IMU_MOUNT_YAW_180
-            ax = -ax;
-            ay = -ay;
-            gx = -gx;
-            gy = -gy;
-            #endif
+                #if defined(IMU_MOUNT_YAW_180) && IMU_MOUNT_YAW_180
+                ax = -ax;
+                ay = -ay;
+                gx = -gx;
+                gy = -gy;
+                #endif
 
-            sumAx += (float)ax / 8192.0f;
-            sumAy += (float)ay / 8192.0f;
-            sumAz += (float)az / 8192.0f;
-            sumGx += (float)gx / 65.5f;
-            sumGy += (float)gy / 65.5f;
-            sumGz += (float)gz / 65.5f;
+                sumAx += (float)ax / 8192.0f;
+                sumAy += (float)ay / 8192.0f;
+                sumAz += (float)az / 8192.0f;
+                sumGx += (float)gx / 65.5f;
+                sumGy += (float)gy / 65.5f;
+                sumGz += (float)gz / 65.5f;
+            }
+            if (i2cMutex) xSemaphoreGive(i2cMutex);
         }
         delay(10);
     }
@@ -395,15 +436,20 @@ void calibrateMPU6050() {
     imuRoll = 0.0f;
     imuPitch = 0.0f;
 
+    // Start stabilization on Zero IMU tare
+    stabilizationEnabled = true;
+
     preferences.begin("ark_cfg", false);
     preferences.putFloat("imu_p_off", imuPitchOffset);
     preferences.putFloat("imu_r_off", imuRollOffset);
     preferences.putFloat("imu_gx_off", imuGxOffset);
     preferences.putFloat("imu_gy_off", imuGyOffset);
     preferences.putFloat("imu_gz_off", imuGzOffset);
+    preferences.putBool("stab_en", true);
     preferences.end();
 
     Serial.printf("[IMU] Calibrated! Pitch Offset: %.2f deg | Roll Offset: %.2f deg\n", imuPitchOffset, imuRollOffset);
+    Serial.println(F("[STAB] Active Horizon Stabilization AUTO-ENGAGED via Zero IMU."));
 }
 
 
@@ -438,12 +484,25 @@ void playStepChime() { playTone(1760, 25); }
 void playReadyChime() { playTone(1319, 80); delay(40); playTone(1760, 160); }
 void playErrorChime() { playTone(440, 150); delay(60); playTone(349, 250); }
 
+void playJumpChime(int level) {
+    if (level == 1) {
+        playTone(1319, 40); delay(20); playTone(1760, 60);
+    } else if (level == 2) {
+        playTone(1319, 40); delay(20); playTone(1760, 50); delay(20); playTone(2093, 90);
+    } else {
+        playTone(1047, 40); delay(20); playTone(1568, 50); delay(20); playTone(2637, 120);
+    }
+}
+
 // ==========================================
 // I2C Helper & PCA9685 Control
 // ==========================================
 bool probeI2C(uint8_t address) {
+    if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(50)) != pdTRUE) return false;
     Wire.beginTransmission(address);
-    return (Wire.endTransmission() == 0);
+    bool ok = (Wire.endTransmission() == 0);
+    if (i2cMutex) xSemaphoreGive(i2cMutex);
+    return ok;
 }
 
 int angleToPulse(int angle) {
@@ -454,7 +513,10 @@ int angleToPulse(int angle) {
 void setServoAngle(int channel, int angle) {
     if (!pcaReady || channel < 0 || channel > 15) return;
     int pulse = angleToPulse(angle);
-    pwm.setPWM(channel, 0, pulse);
+    if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+        pwm.setPWM(channel, 0, pulse);
+        if (i2cMutex) xSemaphoreGive(i2cMutex);
+    }
 }
 
 // ==========================================
@@ -491,7 +553,10 @@ void setMasterPower(bool enable) {
             if (enable) {
                 setServoAngle(ch, currentAngles[l][j]);
             } else if (pcaReady) {
-                pwm.setPWM(ch, 0, 0);
+                if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+                    pwm.setPWM(ch, 0, 0);
+                    if (i2cMutex) xSemaphoreGive(i2cMutex);
+                }
             }
         }
     }
@@ -535,13 +600,23 @@ void initKinematicsSites() {
     }
 }
 
-// Mathematical model 2/2: Cartesian to Polar
+// Mathematical model 2/2: Cartesian to Polar (with geometric safety constraints)
 void cartesian_to_polar(float &alpha, float &beta, float &gamma, float x, float y, float z) {
     float v, w;
     w = (x >= 0 ? 1 : -1) * (sqrt(pow(x, 2) + pow(y, 2)));
     v = w - length_c;
-    alpha = atan2(z, v) + acos((pow(length_a, 2) - pow(length_b, 2) + pow(v, 2) + pow(z, 2)) / 2 / length_a / sqrt(pow(v, 2) + pow(z, 2)));
-    beta = acos((pow(length_a, 2) + pow(length_b, 2) - pow(v, 2) - pow(z, 2)) / 2 / length_a / length_b);
+    float L_sq = pow(v, 2) + pow(z, 2);
+    float L = sqrt(L_sq);
+
+    float cos_beta = (pow(length_a, 2) + pow(length_b, 2) - L_sq) / (2.0f * length_a * length_b);
+    cos_beta = constrain(cos_beta, -1.0f, 1.0f);
+    beta = acos(cos_beta);
+
+    float denom_alpha = 2.0f * length_a * (L > 0.001f ? L : 0.001f);
+    float cos_alpha_sub = (pow(length_a, 2) - pow(length_b, 2) + L_sq) / denom_alpha;
+    cos_alpha_sub = constrain(cos_alpha_sub, -1.0f, 1.0f);
+    alpha = atan2(z, v) + acos(cos_alpha_sub);
+
     gamma = (w >= 0) ? atan2(y, x) : atan2(-y, -x);
 
     alpha = alpha / pi * 180.0f;
@@ -595,9 +670,9 @@ void set_site(int leg, float x, float y, float z) {
     float length = sqrt(pow(length_x, 2) + pow(length_y, 2) + pow(length_z, 2));
 
     if (length > 0.001f) {
-        temp_speed[leg][0] = length_x / length * move_speed * speed_multiple;
-        temp_speed[leg][1] = length_y / length * move_speed * speed_multiple;
-        temp_speed[leg][2] = length_z / length * move_speed * speed_multiple;
+        temp_speed[leg][0] = length_x / length * move_speed;
+        temp_speed[leg][1] = length_y / length * move_speed;
+        temp_speed[leg][2] = length_z / length * move_speed;
     } else {
         temp_speed[leg][0] = 0;
         temp_speed[leg][1] = 0;
@@ -618,6 +693,16 @@ void wait_reach(int leg) {
         }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+    if (stopRequested) {
+        for (int l = 0; l < NUM_LEGS; l++) {
+            temp_speed[l][0] = 0;
+            temp_speed[l][1] = 0;
+            temp_speed[l][2] = 0;
+            site_expect[l][0] = site_now[l][0];
+            site_expect[l][1] = site_now[l][1];
+            site_expect[l][2] = site_now[l][2];
+        }
+    }
 }
 
 void wait_all_reach() {
@@ -631,7 +716,7 @@ bool is_stand() {
     return (site_now[0][2] <= -70.0f);
 }
 
-// 50Hz FreeRTOS Kinematics Task (replaces Arduino FlexiTimer2)
+// 50Hz FreeRTOS Kinematics Task with Closed-Loop Horizon Stabilization
 void kinematicsTask(void* parameter) {
     const TickType_t xFrequency = pdMS_TO_TICKS(20); // 20ms = 50Hz
     TickType_t xLastWakeTime = xTaskGetTickCount();
@@ -640,7 +725,38 @@ void kinematicsTask(void* parameter) {
 
     for (;;) {
         if (kinematicsActive) {
+            // Compute active stabilization target vertical offsets if standing
+            float targetDz[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+            if (stabilizationEnabled && imuReady && is_stand()) {
+                float effPitch = imuPitch;
+                float effRoll  = imuRoll;
+
+                // Deadband filter to prevent micro servo oscillations
+                if (fabs(effPitch) < stabDeadband) effPitch = 0.0f;
+                if (fabs(effRoll)  < stabDeadband) effRoll  = 0.0f;
+
+                float pitchCorr = (stabKpPitch * effPitch) + (stabKdPitch * imuGy);
+                float rollCorr  = (stabKpRoll  * effRoll)  + (stabKdRoll  * imuGx);
+
+                // Quadruped Leg Stabilization Mapping:
+                // Leg 0: FR (-Pitch, -Roll)
+                // Leg 1: RR (+Pitch, -Roll)
+                // Leg 2: FL (-Pitch, +Roll)
+                // Leg 3: RL (+Pitch, +Roll)
+                targetDz[0] = constrain((-pitchCorr - rollCorr), -stabMaxDz, stabMaxDz);
+                targetDz[1] = constrain( ( pitchCorr - rollCorr), -stabMaxDz, stabMaxDz);
+                targetDz[2] = constrain((-pitchCorr + rollCorr), -stabMaxDz, stabMaxDz);
+                targetDz[3] = constrain( ( pitchCorr + rollCorr), -stabMaxDz, stabMaxDz);
+            }
+
             for (int i = 0; i < 4; i++) {
+                // Smooth low-pass EMA filter on stabilization offsets
+                currentStabDz[i] += (targetDz[i] - currentStabDz[i]) * stabSmoothAlpha;
+                if (fabs(currentStabDz[i]) < 0.02f && fabs(targetDz[i]) < 0.01f) {
+                    currentStabDz[i] = 0.0f;
+                }
+
                 for (int j = 0; j < 3; j++) {
                     if (fabs(site_now[i][j] - site_expect[i][j]) >= fabs(temp_speed[i][j])) {
                         site_now[i][j] += temp_speed[i][j];
@@ -648,7 +764,13 @@ void kinematicsTask(void* parameter) {
                         site_now[i][j] = site_expect[i][j];
                     }
                 }
-                cartesian_to_polar(alpha, beta, gamma, site_now[i][0], site_now[i][1], site_now[i][2]);
+
+                // Apply dynamic stabilization offset to effective Z coordinate (allow full >150mm extension)
+                float effX = site_now[i][0];
+                float effY = site_now[i][1];
+                float effZ = constrain(site_now[i][2] + currentStabDz[i], -190.0f, -30.0f);
+
+                cartesian_to_polar(alpha, beta, gamma, effX, effY, effZ);
                 polar_to_servo(i, alpha, beta, gamma);
             }
             rest_counter = rest_counter + 1;
@@ -715,6 +837,17 @@ void stand() {
     currentMode = "STAND";
 }
 
+void stand_at_ease() {
+    move_speed = stand_seat_speed;
+    currentMode = "STANDING AT EASE";
+    float ease_y = y_start + (y_step / 2.0f); // 40mm: equal symmetric spread for all 4 legs
+    for (int leg = 0; leg < 4; leg++) {
+        set_site(leg, x_default, ease_y, z_stance);
+    }
+    wait_all_reach();
+    currentMode = "STAND AT EASE";
+}
+
 void stand_high(float target_z = Z_WALK_HIGH) {
     move_speed = stand_seat_speed;
     currentMode = "STAND HIGH";
@@ -726,7 +859,8 @@ void stand_high(float target_z = Z_WALK_HIGH) {
 }
 
 void step_forward(unsigned int step) {
-    move_speed = leg_move_speed;
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+    move_speed = leg_move_speed * cur_mult;
     currentMode = "FORWARD";
     while (step-- > 0 && !stopRequested) {
         if (site_now[2][1] == y_start) {
@@ -738,14 +872,14 @@ void step_forward(unsigned int step) {
             set_site(2, x_default + x_offset, y_start + 2 * y_step, z_stance);
             wait_all_reach();
 
-            move_speed = body_move_speed;
+            move_speed = body_move_speed * cur_mult;
             set_site(0, x_default + x_offset, y_start, z_stance);
             set_site(1, x_default + x_offset, y_start + 2 * y_step, z_stance);
             set_site(2, x_default - x_offset, y_start + y_step, z_stance);
             set_site(3, x_default - x_offset, y_start + y_step, z_stance);
             wait_all_reach();
 
-            move_speed = leg_move_speed;
+            move_speed = leg_move_speed * cur_mult;
             set_site(1, x_default + x_offset, y_start + 2 * y_step, z_swing_up);
             wait_all_reach();
             set_site(1, x_default + x_offset, y_start, z_swing_up);
@@ -761,14 +895,14 @@ void step_forward(unsigned int step) {
             set_site(0, x_default + x_offset, y_start + 2 * y_step, z_stance);
             wait_all_reach();
 
-            move_speed = body_move_speed;
+            move_speed = body_move_speed * cur_mult;
             set_site(0, x_default - x_offset, y_start + y_step, z_stance);
             set_site(1, x_default - x_offset, y_start + y_step, z_stance);
             set_site(2, x_default + x_offset, y_start, z_stance);
             set_site(3, x_default + x_offset, y_start + 2 * y_step, z_stance);
             wait_all_reach();
 
-            move_speed = leg_move_speed;
+            move_speed = leg_move_speed * cur_mult;
             set_site(3, x_default + x_offset, y_start + 2 * y_step, z_swing_up);
             wait_all_reach();
             set_site(3, x_default + x_offset, y_start, z_swing_up);
@@ -781,7 +915,8 @@ void step_forward(unsigned int step) {
 }
 
 void step_back(unsigned int step) {
-    move_speed = leg_move_speed;
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+    move_speed = leg_move_speed * cur_mult;
     currentMode = "BACKWARD";
     while (step-- > 0 && !stopRequested) {
         if (site_now[3][1] == y_start) {
@@ -793,14 +928,14 @@ void step_back(unsigned int step) {
             set_site(3, x_default + x_offset, y_start + 2 * y_step, z_stance);
             wait_all_reach();
 
-            move_speed = body_move_speed;
+            move_speed = body_move_speed * cur_mult;
             set_site(0, x_default + x_offset, y_start + 2 * y_step, z_stance);
             set_site(1, x_default + x_offset, y_start, z_stance);
             set_site(2, x_default - x_offset, y_start + y_step, z_stance);
             set_site(3, x_default - x_offset, y_start + y_step, z_stance);
             wait_all_reach();
 
-            move_speed = leg_move_speed;
+            move_speed = leg_move_speed * cur_mult;
             set_site(0, x_default + x_offset, y_start + 2 * y_step, z_swing_up);
             wait_all_reach();
             set_site(0, x_default + x_offset, y_start, z_swing_up);
@@ -816,14 +951,14 @@ void step_back(unsigned int step) {
             set_site(1, x_default + x_offset, y_start + 2 * y_step, z_stance);
             wait_all_reach();
 
-            move_speed = body_move_speed;
+            move_speed = body_move_speed * cur_mult;
             set_site(0, x_default - x_offset, y_start + y_step, z_stance);
             set_site(1, x_default - x_offset, y_start + y_step, z_stance);
             set_site(2, x_default + x_offset, y_start + 2 * y_step, z_stance);
             set_site(3, x_default + x_offset, y_start, z_stance);
             wait_all_reach();
 
-            move_speed = leg_move_speed;
+            move_speed = leg_move_speed * cur_mult;
             set_site(2, x_default + x_offset, y_start + 2 * y_step, z_swing_up);
             wait_all_reach();
             set_site(2, x_default + x_offset, y_start, z_swing_up);
@@ -836,7 +971,8 @@ void step_back(unsigned int step) {
 }
 
 void turn_left(unsigned int step) {
-    move_speed = spot_turn_speed;
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+    move_speed = spot_turn_speed * cur_mult;
     currentMode = "TURN LEFT";
     while (step-- > 0 && !stopRequested) {
         if (site_now[3][1] == y_start) {
@@ -907,7 +1043,8 @@ void turn_left(unsigned int step) {
 }
 
 void turn_right(unsigned int step) {
-    move_speed = spot_turn_speed;
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+    move_speed = spot_turn_speed * cur_mult;
     currentMode = "TURN RIGHT";
     while (step-- > 0 && !stopRequested) {
         if (site_now[2][1] == y_start) {
@@ -1092,6 +1229,8 @@ void actionTask(void* parameter) {
                 turn_right(8);
             } else if (act == "stand_high" || act == "stand_tall" || act == "tall" || act == "high") {
                 stand_high(z_high);
+            } else if (act == "stand_ease" || act == "stand_at_ease" || act == "at_ease" || act == "ease" || act == "posture_ease") {
+                stand_at_ease();
             } else if (act == "stand") {
                 stand();
             } else if (act == "sit") {
@@ -1118,15 +1257,33 @@ void actionTask(void* parameter) {
 void executeAction(const String& act, int steps, float spd) {
     if (act == "stop") {
         stopRequested = true;
+        isActionRunning = false;
+        if (actionQueue) xQueueReset(actionQueue);
+        for (int l = 0; l < NUM_LEGS; l++) {
+            for (int j = 0; j < 3; j++) {
+                temp_speed[l][j] = 0;
+                site_expect[l][j] = site_now[l][j];
+            }
+        }
         currentMode = "STOPPED";
         return;
     }
+
     ActionRequest req;
     strncpy(req.action, act.c_str(), sizeof(req.action) - 1);
     req.action[sizeof(req.action) - 1] = '\0';
     req.steps = (steps > 0) ? steps : 1;
     req.speed = (spd > 0) ? spd : 1.0f;
-    xQueueSend(actionQueue, &req, 0);
+
+    // For real-time continuous locomotion / turning, clear any stale backlog
+    if (act == "forward" || act == "backward" || act == "back" || 
+        act == "turn_left" || act == "turn_right" || act == "left" || act == "right") {
+        if (actionQueue) xQueueReset(actionQueue);
+    }
+
+    if (actionQueue) {
+        xQueueSend(actionQueue, &req, 0);
+    }
 }
 
 // ==========================================
@@ -1191,6 +1348,12 @@ void sendSerialTelemetryJson() {
     s += ",\"gy\":"; s += String(imuGy, 1);
     s += ",\"gz\":"; s += String(imuGz, 1);
     s += "}";
+    s += ",\"stabilize\":{";
+    s += "\"enabled\":"; s += (stabilizationEnabled ? "true" : "false");
+    s += ",\"active\":"; s += ((stabilizationEnabled && imuReady && is_stand()) ? "true" : "false");
+    s += ",\"dz\":[";
+    s += String(currentStabDz[0], 1) + "," + String(currentStabDz[1], 1) + "," + String(currentStabDz[2], 1) + "," + String(currentStabDz[3], 1);
+    s += "]}";
     s += "}";
     Serial.println(s);
 }
@@ -1205,6 +1368,17 @@ void parseSerialCommand(const String& cmd) {
         // IMU Tare / Calibration command: {"calibrate_imu":true} or {"tare_imu":true}
         if (trimmed.indexOf("\"calibrate_imu\"") >= 0 || trimmed.indexOf("\"tare_imu\"") >= 0) {
             calibrateMPU6050();
+            return;
+        }
+
+        // Stabilization toggle command: {"stabilize": true/false} or {"stabilization": true/false}
+        if (trimmed.indexOf("\"stabilize\"") >= 0 || trimmed.indexOf("\"stabilization\"") >= 0) {
+            bool en = (trimmed.indexOf("true") >= 0 || trimmed.indexOf("1") >= 0);
+            stabilizationEnabled = en;
+            preferences.begin("ark_cfg", false);
+            preferences.putBool("stab_en", stabilizationEnabled);
+            preferences.end();
+            Serial.printf("[STAB] Horizon Stabilization %s via serial.\n", stabilizationEnabled ? "ENABLED" : "DISABLED");
             return;
         }
 
@@ -1334,8 +1508,38 @@ void parseSerialCommand(const String& cmd) {
         }
     } else if (trimmed.equalsIgnoreCase("stand")) {
         executeAction("stand", 1, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("ease") || trimmed.equalsIgnoreCase("stand_ease") || trimmed.equalsIgnoreCase("at_ease")) {
+        executeAction("stand_ease", 1, 1.0f);
     } else if (trimmed.equalsIgnoreCase("sit")) {
         executeAction("sit", 1, 1.0f);
+    } else if (trimmed.startsWith("forward") || trimmed.startsWith("FORWARD")) {
+        int sp1 = trimmed.indexOf(' ');
+        int sp2 = (sp1 > 0) ? trimmed.indexOf(' ', sp1 + 1) : -1;
+        int steps = (sp1 > 0) ? trimmed.substring(sp1 + 1, sp2 > 0 ? sp2 : trimmed.length()).toInt() : 1;
+        float spd = (sp2 > 0) ? trimmed.substring(sp2 + 1).toFloat() : 1.0f;
+        executeAction("forward", steps > 0 ? steps : 1, spd > 0.1f ? spd : 1.0f);
+    } else if (trimmed.startsWith("backward") || trimmed.startsWith("BACKWARD") || trimmed.startsWith("back") || trimmed.startsWith("BACK")) {
+        int sp1 = trimmed.indexOf(' ');
+        int sp2 = (sp1 > 0) ? trimmed.indexOf(' ', sp1 + 1) : -1;
+        int steps = (sp1 > 0) ? trimmed.substring(sp1 + 1, sp2 > 0 ? sp2 : trimmed.length()).toInt() : 1;
+        float spd = (sp2 > 0) ? trimmed.substring(sp2 + 1).toFloat() : 1.0f;
+        executeAction("backward", steps > 0 ? steps : 1, spd > 0.1f ? spd : 1.0f);
+    } else if (trimmed.startsWith("turn_left") || trimmed.startsWith("TURN_LEFT") || trimmed.startsWith("left ") || trimmed.equalsIgnoreCase("left")) {
+        int sp1 = trimmed.indexOf(' ');
+        int sp2 = (sp1 > 0) ? trimmed.indexOf(' ', sp1 + 1) : -1;
+        int steps = (sp1 > 0) ? trimmed.substring(sp1 + 1, sp2 > 0 ? sp2 : trimmed.length()).toInt() : 1;
+        float spd = (sp2 > 0) ? trimmed.substring(sp2 + 1).toFloat() : 1.0f;
+        executeAction("turn_left", steps > 0 ? steps : 1, spd > 0.1f ? spd : 1.0f);
+    } else if (trimmed.startsWith("turn_right") || trimmed.startsWith("TURN_RIGHT") || trimmed.startsWith("right ") || trimmed.equalsIgnoreCase("right")) {
+        int sp1 = trimmed.indexOf(' ');
+        int sp2 = (sp1 > 0) ? trimmed.indexOf(' ', sp1 + 1) : -1;
+        int steps = (sp1 > 0) ? trimmed.substring(sp1 + 1, sp2 > 0 ? sp2 : trimmed.length()).toInt() : 1;
+        float spd = (sp2 > 0) ? trimmed.substring(sp2 + 1).toFloat() : 1.0f;
+        executeAction("turn_right", steps > 0 ? steps : 1, spd > 0.1f ? spd : 1.0f);
+    } else if (trimmed.equalsIgnoreCase("turn_180_left") || trimmed.equalsIgnoreCase("turn_left_180") || trimmed.equalsIgnoreCase("u_turn_left")) {
+        executeAction("turn_180_left", 8, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("turn_180_right") || trimmed.equalsIgnoreCase("turn_right_180") || trimmed.equalsIgnoreCase("u_turn_right")) {
+        executeAction("turn_180_right", 8, 1.0f);
     } else if (trimmed.equalsIgnoreCase("stop")) {
         executeAction("stop", 1, 1.0f);
     } else if (trimmed.equalsIgnoreCase("status") || trimmed.equalsIgnoreCase("telemetry")) {
@@ -1365,7 +1569,11 @@ void drawSplashScreen() {
     
     display.drawRect(4, 48, 120, 10, SSD1306_WHITE);
     display.fillRect(6, 50, 60, 6, SSD1306_WHITE);
-    display.display();
+    
+    if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        display.display();
+        if (i2cMutex) xSemaphoreGive(i2cMutex);
+    }
 }
 
 void drawMainDashboard(bool heartbeat, int cycleIndex) {
@@ -1427,7 +1635,11 @@ void drawMainDashboard(bool heartbeat, int cycleIndex) {
             display.print(F("AP"));
         }
     }
-    display.display();
+    
+    if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        display.display();
+        if (i2cMutex) xSemaphoreGive(i2cMutex);
+    }
 }
 
 // ==========================================
@@ -1439,6 +1651,10 @@ void handleCommander() {
 
 void handleCalib() {
     server.send_P(200, "text/html", CALIB_HTML);
+}
+
+void handleGyro() {
+    server.send_P(200, "text/html", GYRO_HTML);
 }
 
 void handleSetup() {
@@ -1469,21 +1685,114 @@ void handleCalibrateImu() {
     server.send(200, "application/json", "{\"status\":\"ok\",\"pitch_off\":" + String(imuPitchOffset, 2) + ",\"roll_off\":" + String(imuRollOffset, 2) + "}");
 }
 
-void handleStatus() {
-    // Dynamic PCA9685 connection re-probe if state changes
-    if (!pcaReady && probeI2C(PCA9685_I2C_ADDRESS)) {
-        pwm.begin();
-        pwm.setOscillatorFrequency(27000000);
-        pwm.setPWMFreq(SERVO_FREQ);
-        pcaReady = true;
-        currentMode = "ALL @ 90deg";
-        Serial.println(F("[OK] PCA9685 Driver connected (0x40)"));
-    } else if (pcaReady && !probeI2C(PCA9685_I2C_ADDRESS)) {
-        pcaReady = false;
-        currentMode = "PCA OFFLINE";
-        Serial.println(F("[WARN] PCA9685 disconnected (0x40)"));
+void initStabilization() {
+    preferences.begin("ark_cfg", false);
+    stabilizationEnabled = false; // Standby on boot; starts ONLY when user clicks Zero IMU
+    stabKpPitch = preferences.getFloat("stab_kp_p", STABILIZATION_KP_PITCH);
+    stabKpRoll  = preferences.getFloat("stab_kp_r", STABILIZATION_KP_ROLL);
+    stabKdPitch = preferences.getFloat("stab_kd", STABILIZATION_KD_PITCH);
+    stabKdRoll  = stabKdPitch;
+    stabMaxDz   = preferences.getFloat("stab_maxdz", STABILIZATION_MAX_DZ);
+    stabDeadband = preferences.getFloat("stab_db", STABILIZATION_DEADBAND_DEG);
+    stabSmoothAlpha = preferences.getFloat("stab_alpha", STABILIZATION_SMOOTH_ALPHA);
+    preferences.end();
+    Serial.printf("[STAB] Horizon Stabilization ready in STANDBY (Engages upon clicking Zero IMU | Kp_P: %.2f, Kp_R: %.2f, Kd: %.3f, MaxDZ: %.1f, DB: %.2f, Alpha: %.2f)\n",
+                  stabKpPitch, stabKpRoll, stabKdPitch, stabMaxDz, stabDeadband, stabSmoothAlpha);
+}
+
+void handleStabilize() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    bool doSave = false;
+
+    if (server.hasArg("reset") && (server.arg("reset") == "1" || server.arg("reset").equalsIgnoreCase("true"))) {
+        stabKpPitch = STABILIZATION_KP_PITCH;
+        stabKpRoll  = STABILIZATION_KP_ROLL;
+        stabKdPitch = STABILIZATION_KD_PITCH;
+        stabKdRoll  = STABILIZATION_KD_ROLL;
+        stabMaxDz   = STABILIZATION_MAX_DZ;
+        stabDeadband = STABILIZATION_DEADBAND_DEG;
+        stabSmoothAlpha = STABILIZATION_SMOOTH_ALPHA;
+        doSave = true;
     }
 
+    if (server.hasArg("enable") || server.hasArg("enabled")) {
+        String val = server.hasArg("enable") ? server.arg("enable") : server.arg("enabled");
+        stabilizationEnabled = (val == "1" || val.equalsIgnoreCase("true"));
+    }
+    if (server.hasArg("kp_pitch") || server.hasArg("kp_p")) {
+        String p = server.hasArg("kp_pitch") ? server.arg("kp_pitch") : server.arg("kp_p");
+        float v = p.toFloat();
+        if (v >= 0.0f && v <= 10.0f) stabKpPitch = v;
+    }
+    if (server.hasArg("kp_roll") || server.hasArg("kp_r")) {
+        String r = server.hasArg("kp_roll") ? server.arg("kp_roll") : server.arg("kp_r");
+        float v = r.toFloat();
+        if (v >= 0.0f && v <= 10.0f) stabKpRoll = v;
+    }
+    if (server.hasArg("kd") || server.hasArg("kd_p") || server.hasArg("kd_r")) {
+        String d = server.hasArg("kd") ? server.arg("kd") : (server.hasArg("kd_p") ? server.arg("kd_p") : server.arg("kd_r"));
+        float v = d.toFloat();
+        if (v >= 0.0f && v <= 0.5f) {
+            stabKdPitch = v;
+            stabKdRoll = v;
+        }
+    }
+    if (server.hasArg("max_dz") || server.hasArg("maxdz")) {
+        String m = server.hasArg("max_dz") ? server.arg("max_dz") : server.arg("maxdz");
+        float v = m.toFloat();
+        if (v >= 5.0f && v <= 50.0f) stabMaxDz = v;
+    }
+    if (server.hasArg("deadband") || server.hasArg("db")) {
+        String db = server.hasArg("deadband") ? server.arg("deadband") : server.arg("db");
+        float v = db.toFloat();
+        if (v >= 0.0f && v <= 5.0f) stabDeadband = v;
+    }
+    if (server.hasArg("alpha") || server.hasArg("smooth")) {
+        String a = server.hasArg("alpha") ? server.arg("alpha") : server.arg("smooth");
+        float v = a.toFloat();
+        if (v >= 0.01f && v <= 1.0f) stabSmoothAlpha = v;
+    }
+    if (server.hasArg("save") && (server.arg("save") == "1" || server.arg("save").equalsIgnoreCase("true"))) {
+        doSave = true;
+    }
+    if (server.hasArg("plain")) {
+        String body = server.arg("plain");
+        int enIdx = body.indexOf("\"enabled\"");
+        if (enIdx >= 0) {
+            stabilizationEnabled = (body.indexOf("true", enIdx) >= 0 || body.indexOf("1", enIdx) >= 0);
+        }
+    }
+
+    if (doSave) {
+        preferences.begin("ark_cfg", false);
+        preferences.putBool("stab_en", stabilizationEnabled);
+        preferences.putFloat("stab_kp_p", stabKpPitch);
+        preferences.putFloat("stab_kp_r", stabKpRoll);
+        preferences.putFloat("stab_kd", stabKdPitch);
+        preferences.putFloat("stab_maxdz", stabMaxDz);
+        preferences.putFloat("stab_db", stabDeadband);
+        preferences.putFloat("stab_alpha", stabSmoothAlpha);
+        preferences.end();
+        Serial.printf("[STAB] PID parameters saved to NVS (Kp_P: %.2f, Kp_R: %.2f, Kd: %.3f, MaxDZ: %.1f, DB: %.2f, Alpha: %.2f)\n",
+                      stabKpPitch, stabKpRoll, stabKdPitch, stabMaxDz, stabDeadband, stabSmoothAlpha);
+    }
+
+    String json = "{\"status\":\"ok\",";
+    json += "\"enabled\":" + String(stabilizationEnabled ? "true" : "false") + ",";
+    json += "\"active\":" + String((stabilizationEnabled && imuReady && is_stand()) ? "true" : "false") + ",";
+    json += "\"kp_p\":" + String(stabKpPitch, 2) + ",";
+    json += "\"kp_r\":" + String(stabKpRoll, 2) + ",";
+    json += "\"kd\":" + String(stabKdPitch, 3) + ",";
+    json += "\"max_dz\":" + String(stabMaxDz, 1) + ",";
+    json += "\"deadband\":" + String(stabDeadband, 2) + ",";
+    json += "\"alpha\":" + String(stabSmoothAlpha, 2) + ",";
+    json += "\"saved\":" + String(doSave ? "true" : "false") + ",";
+    json += "\"dz\":[" + String(currentStabDz[0], 1) + "," + String(currentStabDz[1], 1) + "," + String(currentStabDz[2], 1) + "," + String(currentStabDz[3], 1) + "]";
+    json += "}";
+    server.send(200, "application/json", json);
+}
+
+void handleStatus() {
     static int cachedRssi = -50;
     static unsigned long lastRssiCheck = 0;
     if (millis() - lastRssiCheck >= 2000) {
@@ -1515,6 +1824,17 @@ void handleStatus() {
     json += "\"gx\":" + String(imuGx, 1) + ",";
     json += "\"gy\":" + String(imuGy, 1) + ",";
     json += "\"gz\":" + String(imuGz, 1);
+    json += "},";
+    json += "\"stabilize\":{";
+    json += "\"enabled\":" + String(stabilizationEnabled ? "true" : "false") + ",";
+    json += "\"active\":" + String((stabilizationEnabled && imuReady && is_stand()) ? "true" : "false") + ",";
+    json += "\"kp_p\":" + String(stabKpPitch, 2) + ",";
+    json += "\"kp_r\":" + String(stabKpRoll, 2) + ",";
+    json += "\"kd\":" + String(stabKdPitch, 3) + ",";
+    json += "\"max_dz\":" + String(stabMaxDz, 1) + ",";
+    json += "\"deadband\":" + String(stabDeadband, 2) + ",";
+    json += "\"alpha\":" + String(stabSmoothAlpha, 2) + ",";
+    json += "\"dz\":[" + String(currentStabDz[0], 1) + "," + String(currentStabDz[1], 1) + "," + String(currentStabDz[2], 1) + "," + String(currentStabDz[3], 1) + "]";
     json += "},";
     
     // Angles matrix
@@ -1850,21 +2170,68 @@ void handleUpdateUpload() {
 // Setup & Loop
 // ==========================================
 void setup() {
+    // 0. Disable brownout detector reset to prevent MCU reboot during servo current surges
+    esp_brownout_disable();
+
     Serial.begin(115200);
     Serial.setTimeout(5);
 
+    // 1. Create FreeRTOS Mutex for Thread-Safe I2C Hardware Bus Access
+    i2cMutex = xSemaphoreCreateMutex();
+
+    // 2. I2C Bus & OLED Display Initialization
+    Wire.begin();
+    Wire.setClock(100000); // Standard 100kHz for reliable boot initialization
+    Wire.setTimeOut(100);
+
+    if (display.begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDRESS)) {
+        oledReady = true;
+        drawSplashScreen();
+    } else {
+        oledReady = false;
+        Serial.println(F("[WARN] SSD1306 OLED not found at 0x3C"));
+    }
+
+    // 3. Hardware Subsystems
     initBuzzer();
     initAntenna();
     initBatterySensor();
     initKinematicsSites();
+    initMPU6050();
+    initStabilization();
 
-    // Preferences: Wi-Fi
+    // 4. PCA9685 16-Channel PWM Servo Driver
+    if (probeI2C(PCA9685_I2C_ADDRESS)) {
+        if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+            pwm.begin();
+            pwm.setOscillatorFrequency(27000000);
+            pwm.setPWMFreq(SERVO_FREQ);
+            if (i2cMutex) xSemaphoreGive(i2cMutex);
+        }
+        pcaReady = true;
+        currentMode = "ALL @ 90deg";
+        Serial.println(F("[OK] PCA9685 Driver initialized (0x40)"));
+        delay(150);
+        calibrateAllServos(true);
+    } else {
+        pcaReady = false;
+        currentMode = "PCA OFFLINE";
+        Serial.println(F("[FAIL] PCA9685 NOT found (0x40)!"));
+        playErrorChime();
+    }
+
+    // Switch I2C Bus to 400kHz Fast Mode for high-speed operation
+    Wire.setClock(400000);
+
+    playBootChime();
+
+    // Preferences: Wi-Fi Credentials
     preferences.begin("ark_wifi", false);
     staSsid = preferences.getString("ssid", WIFI_STA_SSID);
     staPass = preferences.getString("pass", WIFI_STA_PASS);
     preferences.end();
 
-    delay(300);
+    delay(100);
     Serial.println(F("\n=========================================="));
     Serial.println(F("      ARK-BOT CYBER MOTION COMMANDER      "));
     Serial.printf ("             Version %s (ESP32-C6)        \n", ROBOT_VERSION);
@@ -1876,7 +2243,7 @@ void setup() {
     WiFi.begin(staSsid.c_str(), staPass.c_str());
 
     unsigned long startAttempt = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 5000) {
+    while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 4000) {
         delay(250);
         Serial.print(F("."));
     }
@@ -1900,6 +2267,7 @@ void setup() {
     // Web Routes
     server.on("/", HTTP_GET, handleCommander);
     server.on("/calib", HTTP_GET, handleCalib);
+    server.on("/gyro", HTTP_GET, handleGyro);
     server.on("/setup", HTTP_GET, handleSetup);
     server.on("/api/status", HTTP_GET, handleStatus);
     server.on("/api/action", HTTP_POST, handleAction);
@@ -1916,42 +2284,14 @@ void setup() {
     server.on("/api/set_bat_mult", HTTP_POST, handleSetBatteryMultiplier);
     server.on("/api/imu/calibrate", HTTP_POST, handleCalibrateImu);
     server.on("/api/calibrate_imu", HTTP_POST, handleCalibrateImu);
+    server.on("/api/imu/stabilize", HTTP_POST, handleStabilize);
+    server.on("/api/stabilize", HTTP_POST, handleStabilize);
     server.on("/api/servo", HTTP_POST, handleSetServo);
     server.on("/api/power", HTTP_POST, handlePower);
     server.on("/api/init", HTTP_POST, handleInit);
     server.on("/api/beep", HTTP_POST, handleBeep);
     server.begin();
     Serial.println(F("[OK] Web Server started on port 80"));
-
-    // I2C Bus & OLED
-    Wire.begin();
-    if (display.begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDRESS)) {
-        oledReady = true;
-        drawSplashScreen();
-    }
-
-    // Initialize MPU6050 6-Axis IMU
-    initMPU6050();
-
-    playBootChime();
-
-    // PCA9685
-    if (probeI2C(PCA9685_I2C_ADDRESS)) {
-        pwm.begin();
-        pwm.setOscillatorFrequency(27000000);
-        pwm.setPWMFreq(SERVO_FREQ);
-        pcaReady = true;
-        currentMode = "ALL @ 90deg";
-        Serial.println(F("[OK] PCA9685 Driver initialized (0x40)"));
-        delay(300);
-        // Start calibrated to 90 degrees neutral position
-        calibrateAllServos(true);
-    } else {
-        pcaReady = false;
-        currentMode = "PCA OFFLINE";
-        Serial.println(F("[FAIL] PCA9685 NOT found (0x40)!"));
-        playErrorChime();
-    }
 
     // Create FreeRTOS Tasks
     actionQueue = xQueueCreate(8, sizeof(ActionRequest));

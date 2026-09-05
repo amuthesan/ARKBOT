@@ -14,7 +14,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ARK-BOT Action Commander | v1.0.6</title>
+  <title>ARK-BOT Action Commander | v2.0.0</title>
   <style>
     :root {
       --bg: #070a0f;
@@ -113,6 +113,8 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
     .btn-action.stop { background: linear-gradient(135deg, rgba(239,68,68,0.2), #2a1118); color: #f87171; border-color: rgba(239,68,68,0.5); }
     .btn-action.turn { background: linear-gradient(135deg, rgba(59,130,246,0.15), #18223c); color: #60a5fa; }
     .btn-action.back { background: linear-gradient(135deg, rgba(168,85,247,0.15), #201736); color: #c084fc; }
+    .btn-action.uturn { width: 138px; height: 46px; background: linear-gradient(135deg, rgba(99,102,241,0.2), #181c3c); color: #c7d2fe; border-color: rgba(99,102,241,0.4); flex-direction: row; gap: 8px; font-size: 11px; }
+    .u-turn-row { display: flex; gap: 8px; justify-content: center; width: 100%; margin-top: 4px; }
 
     /* Posture & Gesture Grid */
     .gesture-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -127,6 +129,56 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
     .btn-sit { border-left: 4px solid var(--yellow); }
     .btn-shake { border-left: 4px solid var(--cyan); }
     .btn-wave { border-left: 4px solid var(--purple); }
+
+    /* USB Joystick & Gamepad Teleoperation Suite */
+    .joy-card { background: radial-gradient(circle at center, #111a2e 0%, #0c1220 100%); border: 1px solid rgba(0, 240, 255, 0.25); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .joy-container { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: stretch; }
+    @media(min-width: 780px) { .joy-container { grid-template-columns: 1fr 1.3fr 1fr; } }
+
+    .joy-stick-box { background: rgba(0,0,0,0.35); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .joy-stick-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .joy-stick-title { font-size: 11px; font-weight: 800; color: var(--cyan); letter-spacing: 0.5px; }
+    .joy-mode-tag { font-size: 10px; font-weight: 700; color: var(--text-dim); background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; }
+    
+    .joy-canvas-wrap { width: 130px; height: 130px; margin: 4px auto 8px auto; position: relative; }
+    .joy-canvas-wrap canvas { width: 130px; height: 130px; border-radius: 50%; background: #070b14; border: 1px solid rgba(0, 240, 255, 0.2); }
+    
+    .joy-axis-metrics { display: flex; justify-content: space-around; width: 100%; font-size: 10px; color: var(--text-dim); font-family: ui-monospace, SFMono-Regular, monospace; margin-top: 4px; }
+    .joy-axis-metrics b { color: #f1f5f9; }
+    .joy-stick-desc { font-size: 10px; color: var(--text-dim); margin-top: 6px; line-height: 1.3; }
+
+    .joy-center-deck { background: rgba(0,0,0,0.35); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .joy-device-name { font-size: 12px; font-weight: 700; color: #fff; background: rgba(0,240,255,0.08); border: 1px solid rgba(0,240,255,0.2); padding: 8px 10px; border-radius: 8px; text-align: center; }
+    
+    .joy-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .joy-btn-chip { background: #131b2e; border: 1px solid var(--card-border); border-radius: 8px; padding: 6px 8px; font-size: 11px; font-weight: 700; color: var(--text-dim); display: flex; align-items: center; gap: 6px; transition: all 0.15s ease; }
+    .joy-btn-chip.pressed { background: linear-gradient(135deg, rgba(0,240,255,0.25), rgba(59,130,246,0.35)); color: #fff; border-color: var(--cyan); box-shadow: 0 0 10px var(--cyan-glow); transform: scale(1.02); }
+    .btn-key { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #1e293b; color: var(--cyan); font-size: 10px; font-weight: 800; border: 1px solid rgba(0,240,255,0.3); }
+
+    .joy-rate-bar-wrap { margin-top: 4px; }
+    .joy-rate-label { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px; }
+    .joy-progress-bg { width: 100%; height: 8px; background: #0b101c; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06); }
+    .joy-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--cyan)); border-radius: 4px; transition: width 0.08s ease; box-shadow: 0 0 8px var(--cyan-glow); }
+
+    /* Joystick Mapping & Calibration Styling */
+    .joy-mapping-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media(min-width: 720px) { .joy-mapping-grid { grid-template-columns: 1fr 1fr 1fr; } }
+    .joy-map-item { background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px; }
+    .joy-map-label { font-size: 10px; font-weight: 800; color: var(--cyan); display: block; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .joy-map-controls { display: flex; gap: 8px; align-items: center; }
+    .joy-select { flex: 1; background: #0e1526; color: #fff; border: 1px solid var(--card-border); padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; outline: none; }
+    .joy-select:focus { border-color: var(--cyan); }
+    .joy-chk-label { font-size: 11px; color: var(--text-dim); display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+    
+    .joy-raw-axes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-top: 4px; }
+    .joy-raw-axis-item { background: #0a0f1c; border: 1px solid rgba(255,255,255,0.06); padding: 4px 8px; border-radius: 6px; font-size: 10px; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .joy-raw-axis-bar { width: 100%; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; margin-top: 3px; overflow: hidden; position: relative; }
+    .joy-raw-axis-fill { height: 100%; width: 50%; background: var(--cyan); position: absolute; left: 0; }
+
+    .joy-btn-map-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media(min-width: 680px) { .joy-btn-map-grid { grid-template-columns: 1fr 1fr 1fr 1fr; } }
+    .joy-btn-map-item { background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+    .joy-btn-map-title { font-size: 10px; font-weight: 800; color: var(--cyan); display: flex; align-items: center; gap: 4px; }
 
     /* Parameters & Quick Bar */
     .params-card { background: #101728; border: 1px solid var(--card-border); border-radius: 14px; padding: 14px 18px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
@@ -158,7 +210,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       <img src=")rawliteral" ARK_LOGO_SRC R"rawliteral(" class="brand-logo" alt="ARK-BOT Logo" onclick="location.href='/'">
       <div class="title">
         <h1>ARK-BOT</h1>
-        <p>Cyber Motion Commander (v1.0.6)</p>
+        <p>Cyber Motion Commander (v2.0.0)</p>
       </div>
     </div>
 
@@ -166,6 +218,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
     <nav class="nav-tabs">
       <a href="/" class="nav-tab active">🎮 Commander</a>
       <a href="/calib" class="nav-tab">🎯 Calibrator</a>
+      <a href="/gyro" class="nav-tab">🧭 Gyro PID</a>
       <a href="/setup" class="nav-tab">⚙️ Setup</a>
       <a href="/update" class="nav-tab">🚀 Update</a>
     </nav>
@@ -222,7 +275,10 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
         <div class="sim-title">
           <span>🧭 Artificial Horizon</span>
         </div>
-        <button class="rf-btn" onclick="calibrateImu()" title="Tare Level Zero Offsets (Save to NVS)">🎯 Zero IMU</button>
+        <div style="display:flex; gap:6px;">
+          <button class="rf-btn" id="btnToggleStab" onclick="toggleStabilization()" title="Active Horizon Stabilization">⚖️ Balance: ON</button>
+          <button class="rf-btn" onclick="calibrateImu()" title="Tare Level Zero Offsets (Save to NVS)">🎯 Zero</button>
+        </div>
       </div>
 
       <div class="horizon-canvas-wrap">
@@ -240,8 +296,9 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
         </div>
       </div>
 
-      <div class="h-accel-row">
+      <div class="h-accel-row" style="display:flex; align-items:center; justify-content:space-between;">
         <span>G-FORCE: <b id="imuAx">0.00</b>g, <b id="imuAy">0.00</b>g, <b id="imuAz">1.00</b>g</span>
+        <span id="stabBadge" style="font-weight:700; color:var(--cyan); font-size:10px;">BAL: ACTIVE</span>
       </div>
     </div>
   </div>
@@ -265,6 +322,154 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
         <button class="pill-btn active" onclick="setSpeed(1.0)">1.0x Normal</button>
         <button class="pill-btn" onclick="setSpeed(1.5)">1.5x Fast</button>
         <button class="pill-btn" onclick="setSpeed(2.0)">2.0x Turbo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USB Joystick & Gamepad Teleoperation Suite -->
+  <div class="card joy-card" style="margin-bottom: 18px;">
+    <div class="card-title">
+      <span>🎮 USB Joystick & Gamepad Teleoperation</span>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="rf-btn" id="btnJoyMapToggle" onclick="toggleJoyConfig()">⚙️ Map Buttons & Deadband</button>
+        <span id="gamepadBadge" class="badge badge-offline" style="font-size:10px; padding:4px 10px;">🎮 NO GAMEPAD DETECTED</span>
+      </div>
+    </div>
+
+    <div class="joy-container">
+      <!-- Left Column: Locomotion Height & Stance Deck -->
+      <div class="joy-stick-box">
+        <div class="joy-stick-header">
+          <span class="joy-stick-title">LOCOMOTION HEIGHT</span>
+          <span class="joy-mode-tag" id="joyHgtBadge">NORMAL (-100mm)</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px; width:100%; margin-top:4px;">
+          <button class="btn-gesture" id="btnJoyHgtLow" onclick="setWalkHeight('low')" style="padding:8px 10px; font-size:11px; border-left:4px solid var(--yellow); width:100%;">
+            <span style="font-size:16px;">🔻</span>
+            <div style="text-align:left;"><div style="font-weight:800;">Low Stance</div><div style="font-size:9px; color:var(--text-dim);">-80mm (Crouch)</div></div>
+          </button>
+          <button class="btn-gesture" id="btnJoyHgtNorm" onclick="setWalkHeight('normal')" style="padding:8px 10px; font-size:11px; border-left:4px solid var(--cyan); background:#18233a; width:100%;">
+            <span style="font-size:16px;">🚶</span>
+            <div style="text-align:left;"><div style="font-weight:800;">Normal Stance</div><div style="font-size:9px; color:var(--text-dim);">-100mm (Standard)</div></div>
+          </button>
+          <button class="btn-gesture" id="btnJoyHgtHigh" onclick="setWalkHeight('high')" style="padding:8px 10px; font-size:11px; border-left:4px solid var(--green); width:100%;">
+            <span style="font-size:16px;">🔺</span>
+            <div style="text-align:left;"><div style="font-weight:800;">High Stance</div><div style="font-size:9px; color:var(--text-dim);">-125mm (Clearance)</div></div>
+          </button>
+        </div>
+        <div class="joy-stick-desc" style="margin-top:8px;">Locomotion clearance (also controllable via mapped Gamepad / D-Pad buttons)</div>
+      </div>
+
+      <!-- Center Column: Controller Status & Mapped Button Deck -->
+      <div class="joy-center-deck">
+        <div class="joy-device-name" id="joyDeviceName">Plug in USB / Bluetooth Gamepad & Press Any Button</div>
+        
+        <div class="joy-btn-grid" id="joyBtnGrid">
+          <div class="joy-btn-chip" id="joyBtn0"><span class="btn-key">A</span> <span id="joyLbl0">Stand</span></div>
+          <div class="joy-btn-chip" id="joyBtn1"><span class="btn-key">B</span> <span id="joyLbl1">Sit</span></div>
+          <div class="joy-btn-chip" id="joyBtn2"><span class="btn-key">X</span> <span id="joyLbl2">Stand Ease</span></div>
+          <div class="joy-btn-chip" id="joyBtn3"><span class="btn-key">Y</span> <span id="joyLbl3">Stop / Brake</span></div>
+          <div class="joy-btn-chip" id="joyBtn4"><span class="btn-key">LB</span> <span id="joyLbl4">180° Left</span></div>
+          <div class="joy-btn-chip" id="joyBtn5"><span class="btn-key">RB</span> <span id="joyLbl5">180° Right</span></div>
+          <div class="joy-btn-chip" id="joyBtn12"><span class="btn-key">▲</span> <span id="joyLbl12">Height High</span></div>
+          <div class="joy-btn-chip" id="joyBtn13"><span class="btn-key">▼</span> <span id="joyLbl13">Height Low</span></div>
+        </div>
+
+        <div class="joy-rate-bar-wrap">
+          <div class="joy-rate-label"><span>DRIVE INTENSITY / SPEED MULTIPLIER</span><span id="joySpeedText" style="color:var(--cyan); font-weight:800;">1.0x</span></div>
+          <div class="joy-progress-bg">
+            <div class="joy-progress-bar" id="joyProgressBar" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Drive Thumbstick Visualizer Canvas -->
+      <div class="joy-stick-box">
+        <div class="joy-stick-header">
+          <span class="joy-stick-title">DRIVE THUMBSTICK</span>
+          <span class="joy-mode-tag" id="joyRightLabel">DRIVE: IDLE</span>
+        </div>
+        <div class="joy-canvas-wrap">
+          <canvas id="joyCanvasRight" width="130" height="130"></canvas>
+        </div>
+        <div class="joy-axis-metrics">
+          <span>X: <b id="joyRx">0.00</b></span>
+          <span>Y: <b id="joyRy">0.00</b></span>
+          <span>SPEED: <b id="joyDriveSpeed" style="color:var(--cyan);">0.0x</b></span>
+        </div>
+        <div class="joy-stick-desc">Push Front/Back for Dynamic Speed (0.6x - 2.5x) & Steer Left/Right</div>
+      </div>
+    </div>
+
+    <!-- Joystick Mapping & Deadband Configuration Deck -->
+    <div id="joyConfigDeck" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:11px; font-weight:800; color:var(--cyan); text-transform:uppercase; letter-spacing:0.5px;">⚙️ Manual Thumbstick & Button Remapping</span>
+        <div style="display:flex; gap:6px;">
+          <button class="rf-btn" onclick="saveJoyConfig()">💾 Save</button>
+          <button class="rf-btn" onclick="resetJoyConfig()">🔄 Defaults</button>
+        </div>
+      </div>
+
+      <!-- Axis Mapping -->
+      <div class="joy-mapping-grid" style="grid-template-columns: 1fr 1fr;">
+        <!-- Channel 1: Drive (Forward/Backward) -->
+        <div class="joy-map-item">
+          <label class="joy-map-label">DRIVE AXIS (FWD / BACK)</label>
+          <div class="joy-map-controls">
+            <select id="mapDriveAxis" class="joy-select" onchange="updateJoyMapping()">
+              <option value="3">Axis 3 (Right Stick Y)</option>
+              <option value="1">Axis 1 (Left Stick Y)</option>
+              <option value="2">Axis 2 (Right Stick X)</option>
+              <option value="0">Axis 0 (Left Stick X)</option>
+              <option value="4">Axis 4</option>
+              <option value="5">Axis 5</option>
+            </select>
+            <label class="joy-chk-label"><input type="checkbox" id="mapDriveInvert" onchange="updateJoyMapping()" checked> Invert</label>
+          </div>
+        </div>
+
+        <!-- Channel 2: Steer (Left/Right) -->
+        <div class="joy-map-item">
+          <label class="joy-map-label">STEER AXIS (LEFT / RIGHT)</label>
+          <div class="joy-map-controls">
+            <select id="mapSteerAxis" class="joy-select" onchange="updateJoyMapping()">
+              <option value="2">Axis 2 (Right Stick X)</option>
+              <option value="0">Axis 0 (Left Stick X)</option>
+              <option value="3">Axis 3 (Right Stick Y)</option>
+              <option value="1">Axis 1 (Left Stick Y)</option>
+              <option value="4">Axis 4</option>
+              <option value="5">Axis 5</option>
+            </select>
+            <label class="joy-chk-label"><input type="checkbox" id="mapSteerInvert" onchange="updateJoyMapping()"> Invert</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Deadband Value Adjustment Slider -->
+      <div style="margin-top:10px; background:rgba(0,0,0,0.3); padding:10px 14px; border-radius:10px; border:1px solid var(--card-border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:11px; font-weight:700; color:var(--text-dim);">THUMBSTICK DEADBAND FILTER</span>
+          <span id="deadbandValText" style="font-size:12px; font-weight:800; color:var(--cyan); font-family:monospace;">0.16 (16%)</span>
+        </div>
+        <input type="range" id="deadbandSlider" min="0.02" max="0.40" step="0.01" value="0.16" style="width:100%; accent-color:var(--cyan);" oninput="onDeadbandChange(this.value)">
+      </div>
+
+      <!-- Button Remapping Grid -->
+      <div style="margin-top:12px;">
+        <div style="font-size:11px; font-weight:800; color:var(--cyan); text-transform:uppercase; margin-bottom:8px;">🎮 Button Action Assignments</div>
+        <div class="joy-btn-map-grid" id="btnConfigContainer">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Live Hardware Axes & Button Monitor -->
+      <div style="margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:700; color:var(--text-dim); margin-bottom:4px;">
+          <span>LIVE HARDWARE AXIS VALUES:</span>
+          <span id="liveBtnPressText" style="color:var(--cyan);">Last Pressed: None</span>
+        </div>
+        <div id="joyRawAxesDeck" class="joy-raw-axes-grid"></div>
       </div>
     </div>
   </div>
@@ -307,6 +512,16 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
             <span>BACKWARD</span>
           </button>
         </div>
+        <div class="u-turn-row">
+          <button class="btn-action uturn" onclick="sendAction('turn_180_left', 8)">
+            <span class="icon" style="font-size:16px;">⟲</span>
+            <span>180° TURN L</span>
+          </button>
+          <button class="btn-action uturn" onclick="sendAction('turn_180_right', 8)">
+            <span class="icon" style="font-size:16px;">⟳</span>
+            <span>180° TURN R</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -321,6 +536,14 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
           <div class="g-info">
             <div>Stand Normal</div>
             <div class="g-sub">Height -100mm</div>
+          </div>
+        </button>
+
+        <button class="btn-gesture btn-stand" style="border-left-color: #8b5cf6;" onclick="sendAction('stand_ease')">
+          <span class="g-icon">🛡️</span>
+          <div class="g-info">
+            <div>Stand at Ease</div>
+            <div class="g-sub">Equal Spread (-100mm)</div>
           </div>
         </button>
 
@@ -364,7 +587,7 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v1.0.6</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>
@@ -461,13 +684,13 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
 
     let lastPcaReady = false;
 
-    async function sendAction(act) {
+    async function sendAction(act, customSteps) {
       if (!lastPcaReady && act !== 'stop') {
         showToast("⚠️ PCA9685 Driver Offline! Check I2C / 5V power.");
         return;
       }
 
-      const stepArg = (act === 'stand') ? 1 : (act === 'sit' ? 0 : currentSteps);
+      const stepArg = customSteps ? customSteps : ((act === 'turn_180_left' || act === 'turn_180_right') ? 8 : ((act === 'stand' || act === 'stand_high' || act === 'stand_ease') ? 1 : (act === 'sit' ? 0 : currentSteps)));
       showToast(`Executing: ${act.toUpperCase()} (${stepArg} steps)...`);
       
       const botStatus = document.getElementById('botStatus');
@@ -521,8 +744,8 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       try {
         const res = await fetch('/api/imu/calibrate', { method: 'POST' });
         const data = await res.json();
-        if (data.success) {
-          showToast(`✅ IMU Calibrated! P Off: ${data.pitch_offset.toFixed(1)}° | R Off: ${data.roll_offset.toFixed(1)}°`);
+        if (data.status === 'ok' || data.success) {
+          showToast(`✅ IMU Calibrated! P Off: ${data.pitch_off || data.pitch_offset || 0.0}° | R Off: ${data.roll_off || data.roll_offset || 0.0}°`);
           fetchStatus();
         } else {
           showToast("⚠️ IMU calibration failed");
@@ -530,6 +753,21 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       } catch (err) {
         console.error("IMU calibrate error", err);
         showToast("⚠️ IMU calibration error");
+      }
+    }
+
+    let stabEnabled = true;
+    async function toggleStabilization() {
+      stabEnabled = !stabEnabled;
+      const btn = document.getElementById('btnToggleStab');
+      if (btn) btn.innerText = stabEnabled ? '⚖️ Balance: ON' : '⚖️ Balance: OFF';
+      try {
+        const res = await fetch(`/api/imu/stabilize?enable=${stabEnabled ? 1 : 0}`, { method: 'POST' });
+        const data = await res.json();
+        showToast(data.enabled ? "⚖️ Active Horizon Stabilization ENABLED" : "⚖️ Stabilization DISABLED");
+        fetchStatus();
+      } catch (err) {
+        console.error("Stabilize toggle error", err);
       }
     }
 
@@ -574,6 +812,29 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
           if (axEl) axEl.innerText = `${imuAx.toFixed(2)}`;
           if (ayEl) ayEl.innerText = `${imuAy.toFixed(2)}`;
           if (azEl) azEl.innerText = `${imuAz.toFixed(2)}`;
+        }
+
+        // Stabilization Telemetry
+        if (data.stabilize) {
+          stabEnabled = !!data.stabilize.enabled;
+          const btn = document.getElementById('btnToggleStab');
+          if (btn) {
+            btn.innerText = stabEnabled ? '⚖️ Balance: ON' : '⚖️ Balance: OFF';
+            btn.style.borderColor = stabEnabled ? 'var(--cyan)' : 'var(--border)';
+          }
+          const badge = document.getElementById('stabBadge');
+          if (badge) {
+            if (!stabEnabled) {
+              badge.innerText = 'BAL: OFF';
+              badge.style.color = 'var(--text-dim)';
+            } else if (data.stabilize.active) {
+              badge.innerText = 'BAL: ACTIVE';
+              badge.style.color = '#10b981';
+            } else {
+              badge.innerText = 'BAL: STANDBY';
+              badge.style.color = 'var(--yellow)';
+            }
+          }
         }
 
         const botStatus = document.getElementById('botStatus');
@@ -1023,9 +1284,484 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       }
       ctx.restore();
 
+      // Poll USB Gamepad & Update Teleoperation HUD
+      processGamepadInput();
+
       requestAnimationFrame(renderKinematics);
     }
 
+    // ==========================================
+    // HTML5 USB Gamepad / Joystick Controller Engine
+    // ==========================================
+    let activeGamepadIdx = null;
+    let lastGamepadDispatch = 0;
+    let lastActiveAct = null;
+    let prevBtnStates = {};
+    let isJoyFetchBusy = false;
+
+    const ACTION_OPTIONS = [
+      { val: 'stand', name: 'Stand Normal' },
+      { val: 'sit', name: 'Sit Down' },
+      { val: 'stand_ease', name: 'Stand at Ease' },
+      { val: 'stand_high', name: 'Stand High' },
+      { val: 'set_height_low', name: 'Walk Height: Low (-80mm)' },
+      { val: 'set_height_normal', name: 'Walk Height: Normal (-100mm)' },
+      { val: 'set_height_high', name: 'Walk Height: High (-125mm)' },
+      { val: 'stop', name: 'Stop / Emergency Brake' },
+      { val: 'turn_180_left', name: '180° Turn Left' },
+      { val: 'turn_180_right', name: '180° Turn Right' },
+      { val: 'hand_shake', name: 'Hand Shake' },
+      { val: 'hand_wave', name: 'Hand Wave' },
+      { val: 'none', name: '-- None / Disabled --' }
+    ];
+
+    const BUTTON_DEFS = [
+      { idx: 0, key: 'A', name: 'Button A (Cross)', defaultAct: 'stand' },
+      { idx: 1, key: 'B', name: 'Button B (Circle)', defaultAct: 'sit' },
+      { idx: 2, key: 'X', name: 'Button X (Square)', defaultAct: 'stand_ease' },
+      { idx: 3, key: 'Y', name: 'Button Y (Triangle)', defaultAct: 'stop' },
+      { idx: 4, key: 'LB', name: 'Left Bumper (LB / L1)', defaultAct: 'turn_180_left' },
+      { idx: 5, key: 'RB', name: 'Right Bumper (RB / R1)', defaultAct: 'turn_180_right' },
+      { idx: 6, key: 'LT', name: 'Left Trigger (LT / L2)', defaultAct: 'set_height_low' },
+      { idx: 7, key: 'RT', name: 'Right Trigger (RT / R2)', defaultAct: 'set_height_high' },
+      { idx: 12, key: '▲', name: 'D-Pad Up', defaultAct: 'set_height_high' },
+      { idx: 13, key: '▼', name: 'D-Pad Down', defaultAct: 'set_height_low' },
+      { idx: 14, key: '◄', name: 'D-Pad Left', defaultAct: 'turn_180_left' },
+      { idx: 15, key: '►', name: 'D-Pad Right', defaultAct: 'turn_180_right' }
+    ];
+
+    let joyConfig = {
+      driveAxis: 3,
+      driveInvert: true,
+      steerAxis: 2,
+      steerInvert: false,
+      deadband: 0.16,
+      buttons: {
+        0: 'stand',
+        1: 'sit',
+        2: 'stand_ease',
+        3: 'stop',
+        4: 'turn_180_left',
+        5: 'turn_180_right',
+        6: 'set_height_low',
+        7: 'set_height_high',
+        12: 'set_height_high',
+        13: 'set_height_low',
+        14: 'turn_180_left',
+        15: 'turn_180_right'
+      }
+    };
+
+    function loadJoyConfig() {
+      try {
+        const saved = localStorage.getItem('ark_joy_config');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          joyConfig = Object.assign(joyConfig, parsed);
+          if (parsed.buttons) {
+            joyConfig.buttons = Object.assign(joyConfig.buttons, parsed.buttons);
+          }
+        }
+      } catch (e) {}
+      renderButtonConfigUI();
+      syncJoyConfigUI();
+    }
+
+    function renderButtonConfigUI() {
+      const container = document.getElementById('btnConfigContainer');
+      if (!container) return;
+      let html = '';
+      BUTTON_DEFS.forEach(b => {
+        const currentVal = (joyConfig.buttons && joyConfig.buttons[b.idx]) ? joyConfig.buttons[b.idx] : b.defaultAct;
+        let optHtml = '';
+        ACTION_OPTIONS.forEach(opt => {
+          optHtml += `<option value="${opt.val}" ${opt.val === currentVal ? 'selected' : ''}>${opt.name}</option>`;
+        });
+        html += `
+          <div class="joy-btn-map-item">
+            <div class="joy-btn-map-title"><span class="btn-key">${b.key}</span> <span>${b.name}</span></div>
+            <select class="joy-select" id="btnSel_${b.idx}" onchange="updateButtonMapping(${b.idx}, this.value)">
+              ${optHtml}
+            </select>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+      updateButtonLabelsOnHUD();
+    }
+
+    function updateButtonMapping(btnIdx, actVal) {
+      if (!joyConfig.buttons) joyConfig.buttons = {};
+      joyConfig.buttons[btnIdx] = actVal;
+      updateButtonLabelsOnHUD();
+    }
+
+    function updateButtonLabelsOnHUD() {
+      BUTTON_DEFS.forEach(b => {
+        const lbl = document.getElementById(`joyLbl${b.idx}`);
+        if (lbl) {
+          const act = (joyConfig.buttons && joyConfig.buttons[b.idx]) ? joyConfig.buttons[b.idx] : b.defaultAct;
+          const match = ACTION_OPTIONS.find(o => o.val === act);
+          lbl.innerText = match ? match.name.replace('Walk Height: ', '').replace('Stop / ', '') : act;
+        }
+      });
+    }
+
+    function syncJoyConfigUI() {
+      const dAxis = document.getElementById('mapDriveAxis');
+      const dInv  = document.getElementById('mapDriveInvert');
+      const sAxis = document.getElementById('mapSteerAxis');
+      const sInv  = document.getElementById('mapSteerInvert');
+      const dbSlider = document.getElementById('deadbandSlider');
+      const dbValText = document.getElementById('deadbandValText');
+
+      if (dAxis) dAxis.value = joyConfig.driveAxis.toString();
+      if (dInv)  dInv.checked = !!joyConfig.driveInvert;
+      if (sAxis) sAxis.value = joyConfig.steerAxis.toString();
+      if (sInv)  sInv.checked = !!joyConfig.steerInvert;
+      if (dbSlider) dbSlider.value = joyConfig.deadband.toString();
+      if (dbValText) dbValText.innerText = `${joyConfig.deadband.toFixed(2)} (±${Math.round(joyConfig.deadband * 100)}%)`;
+      updateButtonLabelsOnHUD();
+    }
+
+    function updateJoyMapping() {
+      const dAxis = document.getElementById('mapDriveAxis');
+      const dInv  = document.getElementById('mapDriveInvert');
+      const sAxis = document.getElementById('mapSteerAxis');
+      const sInv  = document.getElementById('mapSteerInvert');
+
+      if (dAxis) joyConfig.driveAxis = parseInt(dAxis.value) || 0;
+      if (dInv)  joyConfig.driveInvert = dInv.checked;
+      if (sAxis) joyConfig.steerAxis = parseInt(sAxis.value) || 0;
+      if (sInv)  joyConfig.steerInvert = sInv.checked;
+    }
+
+    function onDeadbandChange(val) {
+      joyConfig.deadband = parseFloat(val) || 0.16;
+      const dbValText = document.getElementById('deadbandValText');
+      if (dbValText) dbValText.innerText = `${joyConfig.deadband.toFixed(2)} (±${Math.round(joyConfig.deadband * 100)}%)`;
+    }
+
+    function saveJoyConfig() {
+      updateJoyMapping();
+      localStorage.setItem('ark_joy_config', JSON.stringify(joyConfig));
+      showToast("💾 Joystick Mapping & Button Actions Saved!");
+    }
+
+    function resetJoyConfig() {
+      joyConfig = {
+        driveAxis: 3,
+        driveInvert: true,
+        steerAxis: 2,
+        steerInvert: false,
+        deadband: 0.16,
+        buttons: {
+          0: 'stand',
+          1: 'sit',
+          2: 'stand_ease',
+          3: 'stop',
+          4: 'turn_180_left',
+          5: 'turn_180_right',
+          6: 'set_height_low',
+          7: 'set_height_high',
+          12: 'set_height_high',
+          13: 'set_height_low',
+          14: 'turn_180_left',
+          15: 'turn_180_right'
+        }
+      };
+      localStorage.removeItem('ark_joy_config');
+      renderButtonConfigUI();
+      syncJoyConfigUI();
+      showToast("🔄 Restored Gamepad & Button Defaults");
+    }
+
+    function toggleJoyConfig() {
+      const deck = document.getElementById('joyConfigDeck');
+      const btn = document.getElementById('btnJoyMapToggle');
+      if (!deck) return;
+      const isHidden = (deck.style.display === 'none' || !deck.style.display);
+      deck.style.display = isHidden ? 'block' : 'none';
+      if (btn) btn.classList.toggle('active', isHidden);
+    }
+
+    window.addEventListener("gamepadconnected", (e) => {
+      activeGamepadIdx = e.gamepad.index;
+      updateGamepadHeader(e.gamepad);
+      showToast(`🎮 Gamepad Connected: ${e.gamepad.id}`);
+    });
+
+    window.addEventListener("gamepaddisconnected", (e) => {
+      if (activeGamepadIdx === e.gamepad.index) {
+        activeGamepadIdx = null;
+        updateGamepadHeader(null);
+        showToast("⚠️ Gamepad Disconnected");
+      }
+    });
+
+    function updateGamepadHeader(gp) {
+      const badge = document.getElementById('gamepadBadge');
+      const nameEl = document.getElementById('joyDeviceName');
+      if (gp) {
+        if (badge) {
+          badge.className = 'badge badge-online';
+          badge.innerText = '🎮 GAMEPAD ONLINE';
+        }
+        if (nameEl) {
+          nameEl.innerText = `🎮 ${gp.id.substring(0, 36)}`;
+          nameEl.style.borderColor = 'var(--cyan)';
+        }
+      } else {
+        if (badge) {
+          badge.className = 'badge badge-offline';
+          badge.innerText = '🎮 NO GAMEPAD DETECTED';
+        }
+        if (nameEl) {
+          nameEl.innerText = 'Plug in USB / Bluetooth Gamepad & Press Any Button';
+          nameEl.style.borderColor = 'rgba(0,240,255,0.2)';
+        }
+      }
+    }
+
+    function drawJoystickDial(canvasId, normX, normY, active, color) {
+      const c = document.getElementById(canvasId);
+      if (!c) return;
+      const jCtx = c.getContext('2d');
+      const w = c.width, h = c.height;
+      const cx = w / 2, cy = h / 2;
+      const r = w / 2 - 8;
+
+      jCtx.clearRect(0, 0, w, h);
+
+      // Outer bezel ring
+      jCtx.beginPath();
+      jCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      jCtx.fillStyle = '#080c16';
+      jCtx.fill();
+      jCtx.strokeStyle = active ? (color || '#00f0ff') : 'rgba(255, 255, 255, 0.12)';
+      jCtx.lineWidth = active ? 2 : 1;
+      if (active) {
+        jCtx.shadowColor = color || 'rgba(0, 240, 255, 0.6)';
+        jCtx.shadowBlur = 8;
+      }
+      jCtx.stroke();
+      jCtx.shadowBlur = 0;
+
+      // Configured deadzone circle
+      jCtx.beginPath();
+      jCtx.arc(cx, cy, r * joyConfig.deadband, 0, Math.PI * 2);
+      jCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      jCtx.lineWidth = 1;
+      jCtx.stroke();
+
+      // Crosshairs
+      jCtx.beginPath();
+      jCtx.moveTo(cx - r + 4, cy); jCtx.lineTo(cx + r - 4, cy);
+      jCtx.moveTo(cx, cy - r + 4); jCtx.lineTo(cx, cy + r - 4);
+      jCtx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+      jCtx.lineWidth = 1;
+      jCtx.stroke();
+
+      // Reticle / Thumbstick position
+      const px = cx + Math.max(-1, Math.min(1, normX)) * (r - 12);
+      const py = cy + Math.max(-1, Math.min(1, normY)) * (r - 12);
+
+      // Stick connector line
+      jCtx.beginPath();
+      jCtx.moveTo(cx, cy);
+      jCtx.lineTo(px, py);
+      jCtx.strokeStyle = active ? (color || 'rgba(0, 240, 255, 0.5)') : 'rgba(255, 255, 255, 0.1)';
+      jCtx.lineWidth = 2;
+      jCtx.stroke();
+
+      // Stick head
+      jCtx.beginPath();
+      jCtx.arc(px, py, 10, 0, Math.PI * 2);
+      jCtx.fillStyle = active ? (color || '#00f0ff') : '#334155';
+      if (active) {
+        jCtx.shadowColor = color || 'rgba(0, 240, 255, 0.9)';
+        jCtx.shadowBlur = 12;
+      }
+      jCtx.fill();
+      jCtx.shadowBlur = 0;
+      jCtx.beginPath();
+      jCtx.arc(px, py, 4, 0, Math.PI * 2);
+      jCtx.fillStyle = '#ffffff';
+      jCtx.fill();
+    }
+
+    function updateLiveAxesMonitor(axes) {
+      const deck = document.getElementById('joyRawAxesDeck');
+      if (!deck || deck.parentElement.style.display === 'none') return;
+      let html = '';
+      for (let i = 0; i < Math.min(8, axes.length); i++) {
+        const val = axes[i] || 0;
+        const pct = Math.round(((val + 1) / 2) * 100);
+        html += `<div class="joy-raw-axis-item">
+          <div style="display:flex; justify-content:space-between;"><span>Axis ${i}:</span><b>${val >= 0 ? '+' : ''}${val.toFixed(2)}</b></div>
+          <div class="joy-raw-axis-bar"><div class="joy-raw-axis-fill" style="width:${pct}%;"></div></div>
+        </div>`;
+      }
+      deck.innerHTML = html;
+    }
+
+    function triggerMappedAction(act) {
+      if (!act || act === 'none') return;
+      if (act.startsWith('set_height_')) {
+        const hgt = act.replace('set_height_', '');
+        setWalkHeight(hgt);
+      } else if (act === 'low' || act === 'normal' || act === 'high') {
+        setWalkHeight(act);
+      } else if (act === 'turn_180_left' || act === 'turn_180_right') {
+        sendAction(act, 8);
+      } else if (act === 'hand_shake' || act === 'hand_wave') {
+        sendAction(act, 2);
+      } else if (act === 'sit') {
+        sendAction('sit', 0);
+      } else {
+        sendAction(act, 1);
+      }
+    }
+
+    function processGamepadInput() {
+      const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+      let gp = null;
+      for (let i = 0; i < gamepads.length; i++) {
+        if (gamepads[i] && gamepads[i].connected) {
+          gp = gamepads[i];
+          if (activeGamepadIdx !== i) {
+            activeGamepadIdx = i;
+            updateGamepadHeader(gp);
+          }
+          break;
+        }
+      }
+
+      if (!gp) {
+        drawJoystickDial('joyCanvasRight', 0, 0, false);
+        return;
+      }
+
+      // Update live hardware axes monitor
+      updateLiveAxesMonitor(gp.axes);
+
+      // Read axes based on custom mappings
+      const getAxisVal = (axisIdx, invert) => {
+        if (axisIdx < 0 || axisIdx >= gp.axes.length) return 0;
+        let v = gp.axes[axisIdx];
+        return invert ? -v : v;
+      };
+
+      // Drive & Steer Axes (Right Stick)
+      let rawDrive = getAxisVal(joyConfig.driveAxis, joyConfig.driveInvert); // +1 = FWD, -1 = BACK
+      let rawSteer = getAxisVal(joyConfig.steerAxis, joyConfig.steerInvert); // +1 = RIGHT, -1 = LEFT
+
+      const db = joyConfig.deadband;
+      let driveActive = Math.abs(rawDrive) > db;
+      let steerActive = Math.abs(rawSteer) > db;
+      let rightActive = driveActive || steerActive;
+
+      // Filtered values
+      let f_drive = driveActive ? rawDrive : 0;
+      let f_steer = steerActive ? rawSteer : 0;
+
+      // Update axis metrics display
+      const rxEl = document.getElementById('joyRx');
+      const ryEl = document.getElementById('joyRy');
+      const driveSpeedEl = document.getElementById('joyDriveSpeed');
+      const joySpeedText = document.getElementById('joySpeedText');
+      const joyProgressBar = document.getElementById('joyProgressBar');
+      const joyRightLabel = document.getElementById('joyRightLabel');
+
+      if (rxEl) rxEl.innerText = f_steer.toFixed(2);
+      if (ryEl) ryEl.innerText = f_drive.toFixed(2);
+
+      // Draw visual joystick dial (normY for screen is inverted so +1 is top)
+      drawJoystickDial('joyCanvasRight', f_steer, -f_drive, rightActive, '#00f0ff');
+
+      // Button Handling with Full Remapping
+      let lastPressedBtn = null;
+      for (let b = 0; b < gp.buttons.length; b++) {
+        const isPressed = gp.buttons[b] && (gp.buttons[b].pressed || gp.buttons[b].value > 0.5);
+        const chip = document.getElementById(`joyBtn${b}`);
+        if (chip) chip.classList.toggle('pressed', !!isPressed);
+
+        if (isPressed) {
+          lastPressedBtn = `Button ${b}`;
+          // Edge trigger: on press transition
+          if (!prevBtnStates[b]) {
+            const mappedAct = (joyConfig.buttons && joyConfig.buttons[b]) ? joyConfig.buttons[b] : null;
+            if (mappedAct) {
+              triggerMappedAction(mappedAct);
+            }
+          }
+        }
+        prevBtnStates[b] = isPressed;
+      }
+
+      const liveBtnText = document.getElementById('liveBtnPressText');
+      if (liveBtnText) {
+        liveBtnText.innerText = lastPressedBtn ? `Active: ${lastPressedBtn}` : 'Last Pressed: None';
+      }
+
+      // Locomotion & Dynamic Speed Dispatch
+      const now = Date.now();
+      let targetAct = null;
+      let targetSpeed = 1.0;
+
+      if (rightActive) {
+        const magDrive = Math.min(1.0, Math.sqrt(f_steer * f_steer + f_drive * f_drive));
+        const driveMult = Math.min(2.5, 0.6 + ((magDrive - db) / (1.0 - db)) * 1.9);
+        targetSpeed = driveMult;
+
+        if (Math.abs(f_drive) >= Math.abs(f_steer)) {
+          targetAct = (f_drive > 0) ? 'forward' : 'backward';
+          if (joyRightLabel) {
+            const pct = Math.round(magDrive * 100);
+            joyRightLabel.innerText = (f_drive > 0) ? `FORWARD ${driveMult.toFixed(1)}x (${pct}%)` : `BACKWARD ${driveMult.toFixed(1)}x (${pct}%)`;
+            joyRightLabel.style.color = 'var(--cyan)';
+          }
+        } else {
+          targetAct = (f_steer < 0) ? 'turn_left' : 'turn_right';
+          if (joyRightLabel) {
+            joyRightLabel.innerText = (f_steer < 0) ? `STEER LEFT ${driveMult.toFixed(1)}x` : `STEER RIGHT ${driveMult.toFixed(1)}x`;
+            joyRightLabel.style.color = 'var(--cyan)';
+          }
+        }
+
+        if (driveSpeedEl) driveSpeedEl.innerText = `${driveMult.toFixed(1)}x`;
+        if (joySpeedText) joySpeedText.innerText = `${driveMult.toFixed(1)}x`;
+        if (joyProgressBar) joyProgressBar.style.width = `${Math.min(100, Math.round((driveMult / 2.5) * 100))}%`;
+      } else {
+        if (driveSpeedEl) driveSpeedEl.innerText = '0.0x';
+        if (joyRightLabel) {
+          joyRightLabel.innerText = 'DRIVE: IDLE';
+          joyRightLabel.style.color = 'var(--text-dim)';
+        }
+        if (joySpeedText) joySpeedText.innerText = '1.0x';
+        if (joyProgressBar) joyProgressBar.style.width = '0%';
+      }
+
+      // Real-time Joystick Command Dispatch with zero queue pileup
+      if (targetAct) {
+        const intervalMs = Math.max(90, Math.round(240 - (targetSpeed / 2.5) * 140));
+        if (!isJoyFetchBusy && (now - lastGamepadDispatch >= intervalMs)) {
+          lastGamepadDispatch = now;
+          lastActiveAct = targetAct;
+          isJoyFetchBusy = true;
+          fetch(`/api/action?action=${targetAct}&steps=1&speed=${targetSpeed.toFixed(2)}`, { method: 'POST' })
+            .catch(() => {})
+            .finally(() => { isJoyFetchBusy = false; });
+        }
+      } else if (lastActiveAct) {
+        // Return to neutral stop immediately
+        lastActiveAct = null;
+        isJoyFetchBusy = false;
+        fetch('/api/action?action=stop&steps=0', { method: 'POST' }).catch(() => {});
+      }
+    }
+
+    loadJoyConfig();
     fetchStatus();
     pollTimer = setInterval(fetchStatus, pollInterval);
     requestAnimationFrame(renderKinematics);
@@ -1177,6 +1913,7 @@ const char CALIB_HTML[] PROGMEM = R"rawliteral(
     <nav class="nav-tabs">
       <a href="/" class="nav-tab">🎮 Commander</a>
       <a href="/calib" class="nav-tab active">🎯 Calibrator</a>
+      <a href="/gyro" class="nav-tab">🧭 Gyro PID</a>
       <a href="/setup" class="nav-tab">⚙️ Setup</a>
       <a href="/update" class="nav-tab">🚀 Update</a>
     </nav>
@@ -1250,7 +1987,7 @@ const char CALIB_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v1.0.6</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>
@@ -1614,7 +2351,1243 @@ const char CALIB_HTML[] PROGMEM = R"rawliteral(
 )rawliteral";
 
 // =============================================================================
-// 3. SETUP & WI-FI CONFIGURATION PAGE HTML (http://arkbot.local/setup)
+// 3. GYRO & HORIZON PID STABILIZATION PAGE HTML (http://arkbot.local/gyro)
+// =============================================================================
+const char GYRO_HTML[] PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ARK-BOT | Gyro & Horizon Stabilization PID Studio</title>
+  <style>
+    :root {
+      --bg: #070a0f;
+      --card-bg: #0f1523;
+      --card-border: #1e293b;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --cyan: #06b6d4;
+      --cyan-glow: rgba(6,182,212,0.35);
+      --green: #10b981;
+      --green-glow: rgba(16,185,129,0.35);
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --purple-glow: rgba(168,85,247,0.35);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      background-image: 
+        radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(168, 85, 247, 0.08) 0%, transparent 40%),
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color: var(--text-main);
+      font-family: var(--font-family);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      padding: 12px 20px;
+      border-radius: var(--radius-md);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      height: 38px;
+      width: auto;
+      object-fit: contain;
+      cursor: pointer;
+      filter: drop-shadow(0 0 8px var(--cyan-glow));
+    }
+
+    .title h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .title p {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      background: rgba(0,0,0,0.3);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255,255,255,0.05);
+      flex-wrap: wrap;
+    }
+
+    .nav-tab {
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-main);
+      background: rgba(255,255,255,0.05);
+    }
+
+    .nav-tab.active {
+      color: white;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      box-shadow: 0 2px 10px rgba(37,99,235,0.4);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .rf-widget {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0,0,0,0.4);
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+    }
+
+    .rf-label {
+      font-weight: 700;
+      color: var(--text-dim);
+      font-size: 11px;
+    }
+
+    .rf-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .rf-btn {
+      background: #1e293b;
+      color: var(--text-dim);
+      border: 1px solid #334155;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .rf-btn:hover {
+      color: var(--text-main);
+      border-color: #64748b;
+    }
+
+    .rf-btn.active {
+      background: var(--cyan);
+      color: #000;
+      border-color: var(--cyan);
+      font-weight: 700;
+      box-shadow: 0 0 8px var(--cyan-glow);
+    }
+
+    .rssi-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .badge-online {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge-offline {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    /* Main Content Layout */
+    .main-grid {
+      width: 100%;
+      max-width: 1100px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title span.badge-pill {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: rgba(6,182,212,0.15);
+      color: var(--cyan);
+      border: 1px solid rgba(6,182,212,0.3);
+    }
+
+    /* Horizon & Attitude Visualizer */
+    .horizon-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .horizon-canvas-wrap {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 3px solid #334155;
+      box-shadow: 0 0 24px rgba(6,182,212,0.25), inset 0 0 15px rgba(0,0,0,0.8);
+      position: relative;
+      background: #0284c7;
+    }
+
+    #horizonCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .telemetry-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .tele-stat {
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .tele-stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+    }
+
+    .tele-stat-val {
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--cyan);
+      margin-top: 2px;
+    }
+
+    .rates-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .rates-row b {
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Leg Compensation Meters */
+    .legs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .leg-meter-card {
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .leg-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .leg-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .leg-dz-val {
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--cyan);
+    }
+
+    .bipolar-track {
+      width: 100%;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bipolar-center {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255,255,255,0.2);
+      transform: translateX(-50%);
+    }
+
+    .bipolar-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      transition: width 0.08s ease, left 0.08s ease, background 0.2s ease;
+      border-radius: 3px;
+    }
+
+    /* PID Controls Grid */
+    .sliders-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .slider-group {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s ease;
+    }
+
+    .slider-group:focus-within, .slider-group:hover {
+      border-color: rgba(6,182,212,0.3);
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slider-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .slider-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slider-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .slider-badge {
+      background: rgba(6,182,212,0.15);
+      color: var(--cyan);
+      border: 1px solid rgba(6,182,212,0.3);
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 52px;
+      text-align: right;
+    }
+
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .range-lim {
+      font-size: 10px;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 3px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--cyan-glow);
+      border: 2px solid #fff;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    /* Presets & Actions */
+    .presets-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      flex: 1;
+      min-width: 100px;
+      background: #1e293b;
+      color: var(--text-main);
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .preset-btn:hover {
+      background: #334155;
+      border-color: #64748b;
+    }
+
+    .btn-action-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 15px rgba(37,99,235,0.4);
+      transition: all 0.2s;
+    }
+
+    .btn-action-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(37,99,235,0.6);
+    }
+
+    .btn-action-secondary {
+      background: rgba(255,255,255,0.05);
+      color: var(--text-dim);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-action-secondary:hover {
+      background: rgba(255,255,255,0.1);
+      color: var(--text-main);
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--green);
+      color: white;
+      padding: 10px 22px;
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 100;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <img src=")rawliteral" ARK_LOGO_SRC R"rawliteral(" class="brand-logo" alt="ARK-BOT Logo" onclick="location.href='/'">
+      <div class="title">
+        <h1>ARK-BOT</h1>
+        <p>Gyro & Horizon Stabilization PID Studio</p>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+      <a href="/" class="nav-tab">🎮 Commander</a>
+      <a href="/calib" class="nav-tab">🎯 Calibrator</a>
+      <a href="/gyro" class="nav-tab active">🧭 Gyro PID</a>
+      <a href="/setup" class="nav-tab">⚙️ Setup</a>
+      <a href="/update" class="nav-tab">🚀 Update</a>
+    </nav>
+    
+    <div class="header-right">
+      <div class="rf-widget" title="Battery Voltage (Xiao A0)">
+        <span class="rf-label">🔋 BAT:</span>
+        <span class="rssi-badge" id="vbatPill" style="color:var(--cyan); font-weight:800;">-- V</span>
+      </div>
+
+      <div class="rf-widget">
+        <span class="rf-label">Antenna:</span>
+        <div class="rf-btns">
+          <button class="rf-btn active" id="btnAntInt" onclick="setAntenna('internal')">📡 Int</button>
+          <button class="rf-btn" id="btnAntExt" onclick="setAntenna('external')">🛰️ Ext</button>
+        </div>
+        <span class="rssi-badge" id="rssiVal">📶 -- dBm</span>
+      </div>
+      
+      <div id="botStatus" class="badge badge-online">STAB: STANDBY</div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- Left Column: Horizon & Telemetry + 4-Leg Live Response -->
+    <div style="display:flex; flex-direction:column; gap:20px;">
+      
+      <!-- Artificial Horizon Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            🧭 Artificial Horizon & IMU
+            <span class="badge-pill" id="imuPill">MPU6050 OK</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="rf-btn" id="btnToggleStab" onclick="toggleStabilization()">⚖️ Balance: ON</button>
+            <button class="rf-btn" onclick="calibrateImu()" title="Tare Level Zero Offsets">🎯 Zero IMU</button>
+          </div>
+        </div>
+
+        <div class="horizon-box">
+          <div class="horizon-canvas-wrap">
+            <canvas id="horizonCanvas" width="200" height="200"></canvas>
+          </div>
+
+          <div class="telemetry-row">
+            <div class="tele-stat">
+              <span class="tele-stat-label">PITCH TILT</span>
+              <span class="tele-stat-val" id="telePitch">0.0°</span>
+            </div>
+            <div class="tele-stat">
+              <span class="tele-stat-label">ROLL TILT</span>
+              <span class="tele-stat-val" id="teleRoll">0.0°</span>
+            </div>
+          </div>
+
+          <div class="rates-row">
+            <span>GYRO RATES (°/s): <b id="teleGx">0.0</b> X, <b id="teleGy">0.0</b> Y, <b id="teleGz">0.0</b> Z</span>
+          </div>
+          <div class="rates-row">
+            <span>ACCELEROMETER: <b id="teleAx">0.00</b>g X, <b id="teleAy">0.00</b>g Y, <b id="teleAz">1.00</b>g Z</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-Time 4-Leg Compensation Meters -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            📐 4-Leg Stabilization Response Matrix
+            <span class="badge-pill" id="activeStatusPill">ACTIVE</span>
+          </div>
+        </div>
+
+        <div class="legs-grid">
+          <!-- Leg 0 (Front Right) -->
+          <div class="leg-meter-card">
+            <div class="leg-meta">
+              <span class="leg-name">Leg 0 (Front Right)</span>
+              <span class="leg-dz-val" id="dzVal0">0.0 mm</span>
+            </div>
+            <div class="bipolar-track">
+              <div class="bipolar-center"></div>
+              <div class="bipolar-bar" id="dzBar0"></div>
+            </div>
+          </div>
+
+          <!-- Leg 1 (Rear Right) -->
+          <div class="leg-meter-card">
+            <div class="leg-meta">
+              <span class="leg-name">Leg 1 (Rear Right)</span>
+              <span class="leg-dz-val" id="dzVal1">0.0 mm</span>
+            </div>
+            <div class="bipolar-track">
+              <div class="bipolar-center"></div>
+              <div class="bipolar-bar" id="dzBar1"></div>
+            </div>
+          </div>
+
+          <!-- Leg 2 (Front Left) -->
+          <div class="leg-meter-card">
+            <div class="leg-meta">
+              <span class="leg-name">Leg 2 (Front Left)</span>
+              <span class="leg-dz-val" id="dzVal2">0.0 mm</span>
+            </div>
+            <div class="bipolar-track">
+              <div class="bipolar-center"></div>
+              <div class="bipolar-bar" id="dzBar2"></div>
+            </div>
+          </div>
+
+          <!-- Leg 3 (Rear Left) -->
+          <div class="leg-meter-card">
+            <div class="leg-meta">
+              <span class="leg-name">Leg 3 (Rear Left)</span>
+              <span class="leg-dz-val" id="dzVal3">0.0 mm</span>
+            </div>
+            <div class="bipolar-track">
+              <div class="bipolar-center"></div>
+              <div class="bipolar-bar" id="dzBar3"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size:11px; color:var(--text-dim); line-height:1.4;">
+          💡 <b>How it works:</b> As the body tilts, front legs extend/retract oppositely to rear legs, and left legs compensate right legs to keep the core body level with the artificial horizon.
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Column: PID Sliders, Presets & NVS Save -->
+    <div style="display:flex; flex-direction:column; gap:20px;">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            🎛️ Live Stabilization PID Tuning
+          </div>
+          <span class="badge-pill" style="background:rgba(16,185,129,0.15); color:var(--green); border-color:rgba(16,185,129,0.3);">LIVE SYNC</span>
+        </div>
+
+        <!-- Presets Row -->
+        <div class="presets-row">
+          <button class="preset-btn" onclick="applyPreset('dynamic')">⚡ Dynamic</button>
+          <button class="preset-btn" onclick="applyPreset('balanced')">⚖️ Balanced</button>
+          <button class="preset-btn" onclick="applyPreset('smooth')">🌿 Smooth</button>
+        </div>
+
+        <!-- Sliders Container -->
+        <div class="sliders-col">
+
+          <!-- Kp Pitch -->
+          <div class="slider-group">
+            <div class="slider-top">
+              <div class="slider-info">
+                <span class="slider-label">Kp Pitch (Front-to-Back)</span>
+                <span class="slider-desc">Proportional leveling gain for Pitch tilt (mm/deg)</span>
+              </div>
+              <span class="slider-badge" id="valKpP">1.30</span>
+            </div>
+            <div class="range-wrap">
+              <span class="range-lim">0.0</span>
+              <input type="range" id="rangeKpP" min="0" max="4.0" step="0.05" value="1.30" oninput="onSliderChange()">
+              <span class="range-lim">4.0</span>
+            </div>
+          </div>
+
+          <!-- Kp Roll -->
+          <div class="slider-group">
+            <div class="slider-top">
+              <div class="slider-info">
+                <span class="slider-label">Kp Roll (Side-to-Side)</span>
+                <span class="slider-desc">Proportional leveling gain for Roll tilt (mm/deg)</span>
+              </div>
+              <span class="slider-badge" id="valKpR">1.60</span>
+            </div>
+            <div class="range-wrap">
+              <span class="range-lim">0.0</span>
+              <input type="range" id="rangeKpR" min="0" max="4.0" step="0.05" value="1.60" oninput="onSliderChange()">
+              <span class="range-lim">4.0</span>
+            </div>
+          </div>
+
+          <!-- Kd Gyro Damping -->
+          <div class="slider-group">
+            <div class="slider-top">
+              <div class="slider-info">
+                <span class="slider-label">Kd Gyro Damping</span>
+                <span class="slider-desc">Derivative rate damping against angular velocity</span>
+              </div>
+              <span class="slider-badge" id="valKd">0.035</span>
+            </div>
+            <div class="range-wrap">
+              <span class="range-lim">0.000</span>
+              <input type="range" id="rangeKd" min="0" max="0.150" step="0.002" value="0.035" oninput="onSliderChange()">
+              <span class="range-lim">0.150</span>
+            </div>
+          </div>
+
+          <!-- Max Delta Z -->
+          <div class="slider-group">
+            <div class="slider-top">
+              <div class="slider-info">
+                <span class="slider-label">Max Compensation Limit (Max ΔZ)</span>
+                <span class="slider-desc">Maximum leg vertical stroke offset (± mm)</span>
+              </div>
+              <span class="slider-badge" id="valMaxDz">35.0</span>
+            </div>
+            <div class="range-wrap">
+              <span class="range-lim">5 mm</span>
+              <input type="range" id="rangeMaxDz" min="5" max="45" step="1" value="35" oninput="onSliderChange()">
+              <span class="range-lim">45 mm</span>
+            </div>
+          </div>
+
+          <!-- Deadband -->
+          <div class="slider-group">
+            <div class="slider-top">
+              <div class="slider-info">
+                <span class="slider-label">Deadband Filter</span>
+                <span class="slider-desc">Suppresses micro-jitter when robot is flat (± deg)</span>
+              </div>
+              <span class="slider-badge" id="valDb">0.25°</span>
+            </div>
+            <div class="range-wrap">
+              <span class="range-lim">0.00°</span>
+              <input type="range" id="rangeDb" min="0" max="1.50" step="0.05" value="0.25" oninput="onSliderChange()">
+              <span class="range-lim">1.50°</span>
+            </div>
+          </div>
+
+          <!-- Smoothing Alpha -->
+          <div class="slider-group">
+            <div class="slider-top">
+              <div class="slider-info">
+                <span class="slider-label">EMA Smoothing Alpha (α)</span>
+                <span class="slider-desc">Low-pass transition filter (0.05 gentle - 0.60 rapid)</span>
+              </div>
+              <span class="slider-badge" id="valAlpha">0.28</span>
+            </div>
+            <div class="range-wrap">
+              <span class="range-lim">0.05</span>
+              <input type="range" id="rangeAlpha" min="0.05" max="0.60" step="0.01" value="0.28" oninput="onSliderChange()">
+              <span class="range-lim">0.60</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="actions-grid">
+          <button class="btn-action-primary" onclick="saveToNvs()">
+            💾 Save to Flash (NVS)
+          </button>
+          <button class="btn-action-secondary" onclick="resetDefaults()">
+            🔄 Reset Defaults
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    let stabEnabled = true;
+    let stabActive = false;
+    let updateTimer = null;
+
+    // Canvas drawing for Artificial Horizon
+    const horizonCanvas = document.getElementById('horizonCanvas');
+    const hctx = horizonCanvas.getContext('2d');
+
+    function drawHorizon(pitch, roll) {
+      const w = horizonCanvas.width;
+      const h = horizonCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const r = w / 2;
+
+      hctx.save();
+      hctx.clearRect(0, 0, w, h);
+
+      // Clip circle
+      hctx.beginPath();
+      hctx.arc(cx, cy, r, 0, Math.PI * 2);
+      hctx.clip();
+
+      // Rotate for Roll tilt
+      hctx.translate(cx, cy);
+      hctx.rotate(-roll * Math.PI / 180);
+
+      // Pitch shift (pixels per degree)
+      const pitchPix = pitch * 2.2;
+
+      // Sky
+      const skyGrad = hctx.createLinearGradient(0, -r, 0, pitchPix);
+      skyGrad.addColorStop(0, '#0284c7');
+      skyGrad.addColorStop(1, '#38bdf8');
+      hctx.fillStyle = skyGrad;
+      hctx.fillRect(-w, -h * 2 + pitchPix, w * 2, h * 2);
+
+      // Ground
+      const groundGrad = hctx.createLinearGradient(0, pitchPix, 0, r);
+      groundGrad.addColorStop(0, '#854d0e');
+      groundGrad.addColorStop(1, '#3f2c1d');
+      hctx.fillStyle = groundGrad;
+      hctx.fillRect(-w, pitchPix, w * 2, h * 2);
+
+      // Horizon line
+      hctx.beginPath();
+      hctx.moveTo(-w, pitchPix);
+      hctx.lineTo(w, pitchPix);
+      hctx.strokeStyle = '#ffffff';
+      hctx.lineWidth = 2.5;
+      hctx.stroke();
+
+      // Pitch Ladder Marks (-30 to +30)
+      for (let p = -30; p <= 30; p += 10) {
+        if (p === 0) continue;
+        const ly = pitchPix - (p * 2.2);
+        const lwidth = (p % 20 === 0) ? 36 : 20;
+        hctx.beginPath();
+        hctx.moveTo(-lwidth, ly);
+        hctx.lineTo(lwidth, ly);
+        hctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        hctx.lineWidth = 1.5;
+        hctx.stroke();
+
+        hctx.fillStyle = '#ffffff';
+        hctx.font = '8px system-ui';
+        hctx.textAlign = 'right';
+        hctx.fillText(Math.abs(p), -lwidth - 3, ly + 3);
+        hctx.textAlign = 'left';
+        hctx.fillText(Math.abs(p), lwidth + 3, ly + 3);
+      }
+
+      hctx.restore();
+
+      // Draw Fixed Aircraft Reference Symbol (Crosshair)
+      hctx.save();
+      hctx.translate(cx, cy);
+      hctx.strokeStyle = '#f59e0b';
+      hctx.lineWidth = 3;
+      hctx.beginPath();
+      // Left wing
+      hctx.moveTo(-40, 0); hctx.lineTo(-12, 0); hctx.lineTo(-12, 6);
+      // Right wing
+      hctx.moveTo(40, 0); hctx.lineTo(12, 0); hctx.lineTo(12, 6);
+      // Center dot
+      hctx.moveTo(-3, 0); hctx.lineTo(3, 0);
+      hctx.stroke();
+
+      // Center dot circle
+      hctx.fillStyle = '#f59e0b';
+      hctx.beginPath();
+      hctx.arc(0, 0, 3, 0, Math.PI * 2);
+      hctx.fill();
+
+      // Pitch/Roll zero mark at 12 o'clock
+      hctx.strokeStyle = '#ef4444';
+      hctx.lineWidth = 3;
+      hctx.beginPath();
+      hctx.moveTo(0, -r + 2);
+      hctx.lineTo(0, -r + 10);
+      hctx.stroke();
+
+      hctx.restore();
+    }
+
+    // Update 4-Leg Bipolar meters
+    function updateLegMeters(dzArray, maxDz) {
+      if (!dzArray || dzArray.length < 4) return;
+      const maxVal = maxDz || 35.0;
+
+      for (let i = 0; i < 4; i++) {
+        const val = dzArray[i];
+        const valElem = document.getElementById('dzVal' + i);
+        const barElem = document.getElementById('dzBar' + i);
+        if (valElem) {
+          valElem.innerText = (val >= 0 ? '+' : '') + val.toFixed(1) + ' mm';
+        }
+        if (barElem) {
+          const pct = Math.min(Math.abs(val) / maxVal, 1.0) * 50;
+          if (val >= 0) {
+            barElem.style.left = '50%';
+            barElem.style.width = pct + '%';
+            barElem.style.background = 'linear-gradient(90deg, #06b6d4, #38bdf8)';
+          } else {
+            barElem.style.left = (50 - pct) + '%';
+            barElem.style.width = pct + '%';
+            barElem.style.background = 'linear-gradient(90deg, #f59e0b, #ef4444)';
+          }
+        }
+      }
+    }
+
+    // Polling /api/status for real-time telemetry
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        if (res.ok) {
+          const data = await res.json();
+          
+          // Battery
+          if (data.vbat !== undefined) {
+            document.getElementById('vbatPill').innerText = data.vbat.toFixed(2) + ' V';
+          }
+          if (data.rssi !== undefined) {
+            document.getElementById('rssiVal').innerText = '📶 ' + data.rssi + ' dBm';
+          }
+
+          // Antenna
+          if (data.extAntenna !== undefined) {
+            document.getElementById('btnAntInt').classList.toggle('active', !data.extAntenna);
+            document.getElementById('btnAntExt').classList.toggle('active', data.extAntenna);
+          }
+
+          // IMU Telemetry
+          if (data.imu) {
+            const pitch = data.imu.pitch || 0.0;
+            const roll  = data.imu.roll  || 0.0;
+            document.getElementById('telePitch').innerText = (pitch >= 0 ? '+' : '') + pitch.toFixed(1) + '°';
+            document.getElementById('teleRoll').innerText  = (roll >= 0 ? '+' : '') + roll.toFixed(1) + '°';
+            drawHorizon(pitch, roll);
+
+            if (data.imu.gx !== undefined) {
+              document.getElementById('teleGx').innerText = data.imu.gx.toFixed(1);
+              document.getElementById('teleGy').innerText = data.imu.gy.toFixed(1);
+              document.getElementById('teleGz').innerText = data.imu.gz.toFixed(1);
+            }
+            if (data.imu.ax !== undefined) {
+              document.getElementById('teleAx').innerText = data.imu.ax.toFixed(2);
+              document.getElementById('teleAy').innerText = data.imu.ay.toFixed(2);
+              document.getElementById('teleAz').innerText = data.imu.az.toFixed(2);
+            }
+          }
+
+          // Stabilization state
+          if (data.stabilize) {
+            stabEnabled = data.stabilize.enabled;
+            stabActive  = data.stabilize.active;
+            const toggleBtn = document.getElementById('btnToggleStab');
+            toggleBtn.innerText = stabEnabled ? '⚖️ Balance: ON' : '⚖️ Balance: OFF';
+            toggleBtn.classList.toggle('active', stabEnabled);
+
+            const botStatus = document.getElementById('botStatus');
+            const activeStatusPill = document.getElementById('activeStatusPill');
+
+            if (stabActive) {
+              botStatus.innerText = 'STAB: ACTIVE';
+              botStatus.className = 'badge badge-online';
+              activeStatusPill.innerText = 'LEVELING ACTIVE';
+              activeStatusPill.style.color = 'var(--cyan)';
+            } else if (stabEnabled) {
+              botStatus.innerText = 'STAB: STANDBY';
+              botStatus.className = 'badge badge-online';
+              activeStatusPill.innerText = 'STANDBY (Zero IMU to Tare)';
+              activeStatusPill.style.color = 'var(--amber)';
+            } else {
+              botStatus.innerText = 'STAB: OFF';
+              botStatus.className = 'badge badge-offline';
+              activeStatusPill.innerText = 'DISABLED';
+              activeStatusPill.style.color = 'var(--red)';
+            }
+
+            const maxDz = parseFloat(document.getElementById('rangeMaxDz').value) || 35.0;
+            updateLegMeters(data.stabilize.dz, maxDz);
+          }
+        }
+      } catch (err) {}
+    }
+
+    // Debounced Slider Live Update
+    function onSliderChange() {
+      const kp_p = parseFloat(document.getElementById('rangeKpP').value);
+      const kp_r = parseFloat(document.getElementById('rangeKpR').value);
+      const kd   = parseFloat(document.getElementById('rangeKd').value);
+      const max_dz = parseFloat(document.getElementById('rangeMaxDz').value);
+      const db   = parseFloat(document.getElementById('rangeDb').value);
+      const alpha = parseFloat(document.getElementById('rangeAlpha').value);
+
+      document.getElementById('valKpP').innerText = kp_p.toFixed(2);
+      document.getElementById('valKpR').innerText = kp_r.toFixed(2);
+      document.getElementById('valKd').innerText = kd.toFixed(3);
+      document.getElementById('valMaxDz').innerText = max_dz.toFixed(1);
+      document.getElementById('valDb').innerText = db.toFixed(2) + '°';
+      document.getElementById('valAlpha').innerText = alpha.toFixed(2);
+
+      clearTimeout(updateTimer);
+      updateTimer = setTimeout(() => {
+        sendPidUpdate(false);
+      }, 70);
+    }
+
+    async function sendPidUpdate(save) {
+      const kp_p = parseFloat(document.getElementById('rangeKpP').value);
+      const kp_r = parseFloat(document.getElementById('rangeKpR').value);
+      const kd   = parseFloat(document.getElementById('rangeKd').value);
+      const max_dz = parseFloat(document.getElementById('rangeMaxDz').value);
+      const db   = parseFloat(document.getElementById('rangeDb').value);
+      const alpha = parseFloat(document.getElementById('rangeAlpha').value);
+
+      const params = new URLSearchParams({
+        kp_p: kp_p,
+        kp_r: kp_r,
+        kd: kd,
+        max_dz: max_dz,
+        deadband: db,
+        alpha: alpha,
+        save: save ? '1' : '0'
+      });
+
+      try {
+        const res = await fetch('/api/imu/stabilize?' + params.toString(), { method: 'POST' });
+        if (res.ok && save) {
+          showToast('✅ PID Gains Saved to Flash Memory!');
+        }
+      } catch (e) {}
+    }
+
+    async function toggleStabilization() {
+      stabEnabled = !stabEnabled;
+      try {
+        const res = await fetch('/api/imu/stabilize?enable=' + (stabEnabled ? '1' : '0'), { method: 'POST' });
+        if (res.ok) {
+          showToast(stabEnabled ? '⚖️ Stabilization Enabled' : '⏸️ Stabilization Disabled');
+        }
+      } catch (e) {}
+    }
+
+    async function calibrateImu() {
+      try {
+        showToast('🎯 Taring Level Horizon Zero...');
+        const res = await fetch('/api/imu/calibrate', { method: 'POST' });
+        if (res.ok) {
+          showToast('✅ Horizon Level Zero Calibrated & Active!');
+        }
+      } catch (e) {}
+    }
+
+    function applyPreset(type) {
+      if (type === 'dynamic') {
+        setSliders(2.00, 2.20, 0.050, 40.0, 0.15, 0.40);
+        showToast('⚡ Applied Dynamic Preset');
+      } else if (type === 'balanced') {
+        setSliders(1.30, 1.60, 0.035, 35.0, 0.25, 0.28);
+        showToast('⚖️ Applied Balanced Preset');
+      } else if (type === 'smooth') {
+        setSliders(0.80, 1.00, 0.020, 25.0, 0.40, 0.15);
+        showToast('🌿 Applied Smooth Preset');
+      }
+      onSliderChange();
+    }
+
+    function setSliders(kp_p, kp_r, kd, max_dz, db, alpha) {
+      document.getElementById('rangeKpP').value = kp_p;
+      document.getElementById('rangeKpR').value = kp_r;
+      document.getElementById('rangeKd').value = kd;
+      document.getElementById('rangeMaxDz').value = max_dz;
+      document.getElementById('rangeDb').value = db;
+      document.getElementById('rangeAlpha').value = alpha;
+    }
+
+    function saveToNvs() {
+      sendPidUpdate(true);
+    }
+
+    async function resetDefaults() {
+      applyPreset('balanced');
+      try {
+        await fetch('/api/imu/stabilize?reset=1&save=1', { method: 'POST' });
+        showToast('🔄 Defaults Restored & Saved');
+      } catch (e) {}
+    }
+
+    async function setAntenna(mode) {
+      try {
+        await fetch('/api/antenna?mode=' + mode, { method: 'POST' });
+        document.getElementById('btnAntInt').classList.toggle('active', mode === 'internal');
+        document.getElementById('btnAntExt').classList.toggle('active', mode === 'external');
+        showToast('📡 Antenna switched to ' + mode.toUpperCase());
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // Initialize with live robot values on load
+    async function initLoad() {
+      try {
+        const res = await fetch('/api/status');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.stabilize) {
+            if (data.stabilize.kp_p !== undefined) document.getElementById('rangeKpP').value = data.stabilize.kp_p;
+            if (data.stabilize.kp_r !== undefined) document.getElementById('rangeKpR').value = data.stabilize.kp_r;
+            if (data.stabilize.kd !== undefined) document.getElementById('rangeKd').value = data.stabilize.kd;
+            if (data.stabilize.max_dz !== undefined) document.getElementById('rangeMaxDz').value = data.stabilize.max_dz;
+            if (data.stabilize.deadband !== undefined) document.getElementById('rangeDb').value = data.stabilize.deadband;
+            if (data.stabilize.alpha !== undefined) document.getElementById('rangeAlpha').value = data.stabilize.alpha;
+            onSliderChange();
+          }
+        }
+      } catch (e) {}
+      drawHorizon(0, 0);
+      fetchStatus();
+      setInterval(fetchStatus, 120);
+    }
+
+    window.addEventListener('DOMContentLoaded', initLoad);
+  </script>
+</body>
+</html>
+)rawliteral";
+
+// =============================================================================
+// 4. SETUP & WI-FI CONFIGURATION PAGE HTML (http://arkbot.local/setup)
 // =============================================================================
 const char SETUP_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -1764,6 +3737,7 @@ const char SETUP_HTML[] PROGMEM = R"rawliteral(
     <nav class="nav-tabs">
       <a href="/" class="nav-tab">🎮 Commander</a>
       <a href="/calib" class="nav-tab">🎯 Calibrator</a>
+      <a href="/gyro" class="nav-tab">🧭 Gyro PID</a>
       <a href="/setup" class="nav-tab active">⚙️ Setup</a>
       <a href="/update" class="nav-tab">🚀 Update</a>
     </nav>
@@ -1958,7 +3932,7 @@ const char SETUP_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v1.0.6</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>
@@ -2373,7 +4347,7 @@ const char UPDATE_HTML[] PROGMEM = R"rawliteral(
       <img src=")rawliteral" ARK_LOGO_SRC R"rawliteral(" class="brand-logo" alt="ARK-BOT Logo" onclick="location.href='/'">
       <div class="title">
         <h1>ARK-BOT</h1>
-        <p>Firmware OTA Manager (v1.0.6)</p>
+        <p>Firmware OTA Manager (v2.0.0)</p>
       </div>
     </div>
 
@@ -2381,6 +4355,7 @@ const char UPDATE_HTML[] PROGMEM = R"rawliteral(
     <nav class="nav-tabs">
       <a href="/" class="nav-tab">🎮 Commander</a>
       <a href="/calib" class="nav-tab">🎯 Calibrator</a>
+      <a href="/gyro" class="nav-tab">🧭 Gyro PID</a>
       <a href="/setup" class="nav-tab">⚙️ Setup</a>
       <a href="/update" class="nav-tab active">🚀 Update</a>
     </nav>
@@ -2473,7 +4448,7 @@ const char UPDATE_HTML[] PROGMEM = R"rawliteral(
         </tr>
         <tr>
           <td>Current Version</td>
-          <td style="color:var(--cyan);">v1.0.6</td>
+          <td style="color:var(--cyan);">v2.0.0</td>
         </tr>
         <tr>
           <td>Hardware MCU</td>
@@ -2521,7 +4496,7 @@ const char UPDATE_HTML[] PROGMEM = R"rawliteral(
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="footer-dot"></span>
-        <span class="footer-title">ARK-BOT SYSTEM &bull; v1.0.6</span>
+        <span class="footer-title">ARK-BOT SYSTEM &bull; v2.0.0</span>
       </div>
       <div class="footer-credit">
         Designed & Engineered by <span class="author-name">Amuthesan</span>
