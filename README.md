@@ -4,6 +4,8 @@ High-performance quadruped robot controller firmware built for the **Seeed Studi
 
 > **System Architecture**: High-efficiency FreeRTOS-powered quadruped controller with dedicated **PCA9685 16-Channel 12-bit I2C PWM driver** (powered at 5V/6V), **MPU6050 6-Axis IMU with 50Hz Complementary Sensor Fusion**, 32-bit RISC-V **XIAO ESP32-C6**, vector **Artificial Horizon** instruments (Web & Python Desktop), live 3D kinematics visualizer, Over-The-Air (OTA) firmware updates, and dual connectivity (USB Serial & Wi-Fi 6).
 
+> 📖 **Developer API Documentation**: For building third-party apps (iOS/Android/Flutter, Web, Python, ROS/ROS2, Node.js), see the complete [**ARK-BOT Developer API Specification (`API.md`)**](file:///Users/amuthesan/Documents/Ark_Technology/ARKBOT/API.md).
+
 ---
 
 ## PCA9685 16-Channel Servo Wiring Guide
