@@ -578,6 +578,22 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
             <div class="g-sub">Wave Paw</div>
           </div>
         </button>
+
+        <button class="btn-gesture btn-dance" style="border-left-color: #ec4899;" onclick="sendAction('dance_hula', 3)">
+          <span class="g-icon">💃</span>
+          <div class="g-info">
+            <div>Hula Hoop Dance</div>
+            <div class="g-sub">3D Body Roll Gyration</div>
+          </div>
+        </button>
+
+        <button class="btn-gesture btn-twist" style="border-left-color: #8b5cf6;" onclick="sendAction('dance_twist', 3)">
+          <span class="g-icon">🕺</span>
+          <div class="g-info">
+            <div>Twist & Shimmy</div>
+            <div class="g-sub">Hip Twist & Paw Tap</div>
+          </div>
+        </button>
       </div>
     </div>
   </div>
@@ -1312,6 +1328,8 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
       { val: 'turn_180_right', name: '180° Turn Right' },
       { val: 'hand_shake', name: 'Hand Shake' },
       { val: 'hand_wave', name: 'Hand Wave' },
+      { val: 'dance_hula', name: '💃 Hula Hoop Dance (3D Body Roll)' },
+      { val: 'dance_twist', name: '🕺 Twist & Shimmy Dance' },
       { val: 'none', name: '-- None / Disabled --' }
     ];
 
@@ -1616,6 +1634,8 @@ const char COMMANDER_HTML[] PROGMEM = R"rawliteral(
         sendAction(act, 8);
       } else if (act === 'hand_shake' || act === 'hand_wave') {
         sendAction(act, 2);
+      } else if (act === 'dance_hula' || act === 'dance_twist') {
+        sendAction(act, 3);
       } else if (act === 'sit') {
         sendAction('sit', 0);
       } else {

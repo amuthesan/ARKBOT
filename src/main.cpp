@@ -166,8 +166,8 @@ void body_left(int i);
 void body_right(int i);
 void hand_wave(int i);
 void hand_shake(int i);
-void robot_jump(int level);
-void playJumpChime(int level);
+void dance_hula(int cycles);
+void dance_twist(int cycles);
 void executeAction(const String& act, int steps, float spd);
 void parseSerialCommand(const String& cmd);
 void calibrateAllServos(bool sequential);
@@ -1179,6 +1179,104 @@ void hand_shake(int i) {
     if (!stopRequested) currentMode = "STAND";
 }
 
+void dance_hula(int cycles) {
+    if (!is_stand()) stand();
+    currentMode = "DANCE HULA";
+
+    // Symmetric base stance with center body lifted up
+    float base_x = x_default;
+    float base_y = y_start + (y_step / 2.0f);
+    float base_z = -105.0f;
+
+    move_speed = stand_seat_speed;
+    for (int leg = 0; leg < 4; leg++) {
+        set_site(leg, base_x, base_y, base_z);
+    }
+    wait_all_reach();
+
+    // Amplitude parameters for 3D circular hula hoop body roll
+    const float amp_x  = 22.0f;  // Lateral sway (left/right)
+    const float amp_y  = 22.0f;  // Longitudinal sway (front/back)
+    const float amp_zp = 15.0f;  // Pitch tilt wave
+    const float amp_zr = 18.0f;  // Roll tilt wave
+    const int STEPS_PER_REV = 16;
+    
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+    move_speed = 4.5f * cur_mult;
+
+    for (int c = 0; c < cycles && !stopRequested; c++) {
+        for (int s = 0; s < STEPS_PER_REV && !stopRequested; s++) {
+            float angle = (2.0f * pi * (float)s) / (float)STEPS_PER_REV;
+            
+            float x_sway  = amp_x  * sin(angle);
+            float y_sway  = amp_y  * cos(angle);
+            float z_pitch = amp_zp * cos(angle);
+            float z_roll  = amp_zr * sin(angle);
+
+            // Leg 0 (FR)
+            set_site(0, base_x + x_sway, base_y - y_sway, base_z - z_pitch - z_roll);
+            // Leg 1 (RR)
+            set_site(1, base_x + x_sway, base_y - y_sway, base_z + z_pitch - z_roll);
+            // Leg 2 (FL)
+            set_site(2, base_x - x_sway, base_y - y_sway, base_z - z_pitch + z_roll);
+            // Leg 3 (RL)
+            set_site(3, base_x - x_sway, base_y - y_sway, base_z + z_pitch + z_roll);
+            
+            wait_all_reach();
+        }
+    }
+
+    if (!stopRequested) {
+        move_speed = stand_seat_speed;
+        stand();
+    }
+}
+
+void dance_twist(int cycles) {
+    if (!is_stand()) stand();
+    currentMode = "DANCE TWIST";
+
+    float base_x = x_default;
+    float base_y = y_start + (y_step / 2.0f);
+    float base_z = z_stance;
+
+    move_speed = stand_seat_speed;
+    for (int leg = 0; leg < 4; leg++) {
+        set_site(leg, base_x, base_y, base_z);
+    }
+    wait_all_reach();
+
+    float cur_mult = (speed_multiple > 0.05f) ? speed_multiple : 1.0f;
+    move_speed = 5.0f * cur_mult;
+
+    for (int c = 0; c < cycles && !stopRequested; c++) {
+        // Twist Right & Paw Tap Left
+        set_site(0, base_x + 18, base_y - 15, base_z);
+        set_site(1, base_x - 18, base_y + 15, base_z);
+        set_site(2, base_x - 18, base_y + 15, base_z + 25);
+        set_site(3, base_x + 18, base_y - 15, base_z);
+        wait_all_reach();
+
+        set_site(2, base_x - 18, base_y + 15, base_z);
+        wait_all_reach();
+
+        // Twist Left & Paw Tap Right
+        set_site(0, base_x - 18, base_y + 15, base_z + 25);
+        set_site(1, base_x + 18, base_y - 15, base_z);
+        set_site(2, base_x + 18, base_y - 15, base_z);
+        set_site(3, base_x - 18, base_y + 15, base_z);
+        wait_all_reach();
+
+        set_site(0, base_x - 18, base_y + 15, base_z);
+        wait_all_reach();
+    }
+
+    if (!stopRequested) {
+        move_speed = stand_seat_speed;
+        stand();
+    }
+}
+
 // Action Dispatcher
 struct ActionRequest {
     char action[20];
@@ -1247,6 +1345,12 @@ void actionTask(void* parameter) {
             } else if (act == "hand_wave" || act == "wave") {
                 if (!is_stand()) stand();
                 hand_wave(req.steps);
+            } else if (act == "dance_hula" || act == "hula" || act == "hula_hoop" || act == "dance") {
+                if (!is_stand()) stand();
+                dance_hula(req.steps > 0 ? req.steps : 3);
+            } else if (act == "dance_twist" || act == "twist" || act == "shimmy") {
+                if (!is_stand()) stand();
+                dance_twist(req.steps > 0 ? req.steps : 3);
             }
 
             isActionRunning = false;
@@ -1503,15 +1607,21 @@ void parseSerialCommand(const String& cmd) {
                 case 4: executeAction("turn_left", steps, 1.0f); break;
                 case 5: executeAction("hand_shake", steps, 1.0f); break;
                 case 6: executeAction("hand_wave", steps, 1.0f); break;
+                case 7: executeAction("dance_hula", steps > 0 ? steps : 3, 1.0f); break;
+                case 8: executeAction("dance_twist", steps > 0 ? steps : 3, 1.0f); break;
                 default: Serial.println(F("[CMD] Unknown action code")); break;
             }
         }
     } else if (trimmed.equalsIgnoreCase("stand")) {
         executeAction("stand", 1, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("sit") || trimmed.equalsIgnoreCase("rest")) {
+        executeAction("sit", 1, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("hula") || trimmed.equalsIgnoreCase("dance_hula") || trimmed.equalsIgnoreCase("dance")) {
+        executeAction("dance_hula", 3, 1.0f);
+    } else if (trimmed.equalsIgnoreCase("twist") || trimmed.equalsIgnoreCase("dance_twist")) {
+        executeAction("dance_twist", 3, 1.0f);
     } else if (trimmed.equalsIgnoreCase("ease") || trimmed.equalsIgnoreCase("stand_ease") || trimmed.equalsIgnoreCase("at_ease")) {
         executeAction("stand_ease", 1, 1.0f);
-    } else if (trimmed.equalsIgnoreCase("sit")) {
-        executeAction("sit", 1, 1.0f);
     } else if (trimmed.startsWith("forward") || trimmed.startsWith("FORWARD")) {
         int sp1 = trimmed.indexOf(' ');
         int sp2 = (sp1 > 0) ? trimmed.indexOf(' ', sp1 + 1) : -1;
