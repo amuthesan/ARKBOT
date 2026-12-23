@@ -1,6 +1,6 @@
 # ARKBOT joystick drive
 
-Open **Joystick Drive.command** on this Mac, or use **Joystick** from the kinematics or comparison window. Both robots respond to the same command. The older walk is adapted for steering. Use **Original vs Current.command** for the original scripted forward sequence.
+Open **Joystick Drive.command** on this Mac. You can also click **Joystick drive** in the movement library or **Joystick** in the kinematics and comparison windows. Click **Movements** to return to the library. Both robots respond to the same command. The older walk is adapted for steering. Use **Original vs Current.command** for the original scripted forward sequence.
 
 ![Driving both gaits](Joystick%20preview.png)
 

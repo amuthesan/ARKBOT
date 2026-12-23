@@ -4,6 +4,13 @@ All notable changes to the **ARK-BOT** project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Added 45 playable movement studies, speed control, timeline scrubbing and a foot support overlay. The library lists three unsupported poses as disabled.
+- Added a detachable monitor for 12 servo targets, joint angles, PWM counts and the selected leg’s inverse kinematics.
+- Linked joystick and keyboard driving to the movement library. The simulator now uses the ARKBOT wordmark, graphite panels, cyan contact indicators and orange selections.
+- Updated the simulator screenshot gallery and added tests for the library, servo conversion and keyboard focus.
+
 ## v3.0.0-rc.1 — 2026-12-23
 
 - Added the Python CAD simulator, virtual joystick, optional gamepad, side-by-side replay and foot switch diagnostics.

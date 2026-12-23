@@ -29,7 +29,7 @@ def fk(i, angles):
     return SIGNS[i]*(HIP + [r*sin(q)+OFFSET*cos(q), r*cos(q)-OFFSET*sin(q), z])
 
 
-def ik(i, xyz):
+def ik(i, xyz, *, trace=None):
     """Positive radial, knee-flexed solution, rejecting invalid requests."""
     x,y,z = SIGNS[i]*np.array(xyz,dtype=float) - HIP
     if not np.isfinite([x,y,z]).all() or hypot(x,y) < OFFSET:
@@ -46,6 +46,8 @@ def ik(i, xyz):
     for label,a,(lo,hi) in zip(("Yaw","Pitch","Knee"),result,LIMITS):
         if a < lo-1e-7 or a > hi+1e-7:
             raise ValueError(f"{label} requires {a:.1f}° · range {lo} to {hi}°")
+    if trace is not None:
+        trace.update(x=x, y=y, z=z, r=r, u=u, v=v, D=ck)
     return result
 
 

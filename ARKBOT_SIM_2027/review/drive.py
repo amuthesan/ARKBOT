@@ -4,11 +4,15 @@ import sys
 from time import monotonic
 from math import degrees, hypot
 import numpy as np
-from movement import legacy_ik, LinkedView
+if __package__:
+    from .movement import legacy_ik, LinkedView
+else:
+    from movement import legacy_ik, LinkedView
 from arkbot.steering import Walker, DT, rotation, normalized
 from arkbot.model import LEGS
-from arkbot.gui import STYLE, layout, panel, button, label
-from arkbot.view import MINT, GOLD, RED
+from arkbot.gui import open_library, STYLE, layout, panel, button, label
+from arkbot.branding import BrandBadge
+from arkbot.palette import CYAN, ORANGE, RED, HOT, SILVER, FIELD, LINE
 from PySide6.QtCore import Qt, QPointF, QTimer, QEvent, QRectF
 from PySide6.QtGui import QPainter, QPen, QColor, QPolygonF, QFont
 from PySide6.QtWidgets import QApplication, QWidget, QComboBox
@@ -57,26 +61,26 @@ class Stick(QWidget):
         p=QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         center=QPointF(74,74)
-        p.setBrush(QColor('#0b1623'))
-        p.setPen(QPen(QColor('#415675'),1.5))
+        p.setBrush(QColor(FIELD))
+        p.setPen(QPen(QColor('#586875'),1.5))
         p.drawEllipse(center,68,68)
-        p.setPen(QPen(QColor('#324864'),1))
+        p.setPen(QPen(QColor(LINE),1))
         p.drawEllipse(center,42,42)
         p.drawLine(15,74,133,74)
         p.drawLine(74,15,74,133)
-        p.setPen(QPen(QColor('#b8cde3'),2))
+        p.setPen(QPen(QColor(SILVER),2))
         for _ in range(4):
             p.drawPolyline(QPolygonF([QPointF(69,21),QPointF(74,16),QPointF(79,21)]))
             p.translate(center)
             p.rotate(90)
             p.translate(-center)
         grip=center+QPointF(*(self.value*50))
-        p.setPen(QPen(QColor('#bb873e'),5))
+        p.setPen(QPen(QColor('#aa4b10'),5))
         p.drawLine(center,grip)
-        p.setBrush(QColor(GOLD))
-        p.setPen(QPen(QColor('#ffda97'),2))
+        p.setBrush(QColor(ORANGE))
+        p.setPen(QPen(QColor('#ffac68'),2))
         p.drawEllipse(grip,16,16)
-        p.setBrush(QColor('#bd7826'))
+        p.setBrush(QColor('#b04000'))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawEllipse(grip,5,5)
         p.end()
@@ -126,12 +130,12 @@ class FloorView(LinkedView):
             return pt([*(rot@([x,y]-b.xy)),0])
         cx,cy=(np.floor(b.xy/100)*100).astype(int)
         for d in range(-1100,1101,25):
-            p.setPen(QPen(QColor(122,161,190,70 if d%100==0 else 22),.9))
+            p.setPen(QPen(QColor(144,169,186,70 if d%100==0 else 22),.9))
             p.drawLine(ground(cx+d,cy-1100),ground(cx+d,cy+1100))
             p.drawLine(ground(cx-1100,cy+d),ground(cx+1100,cy+d))
-        p.setPen(QPen(QColor('#dda04e'),2.3,Qt.PenStyle.DashLine))
+        p.setPen(QPen(QColor(ORANGE),2.3,Qt.PenStyle.DashLine))
         if len(b.path)>1:p.drawPolyline(QPolygonF([ground(*a) for a in b.path]))
-        p.setPen(QPen(QColor(GOLD),2))
+        p.setPen(QPen(QColor(ORANGE),2))
         p.drawPolyline(QPolygonF([pt([236,14,0]),pt([257,0,0]),pt([236,-14,0])]))
 
 
@@ -140,10 +144,7 @@ class Drive(QWidget):
         super().__init__()
         self.setWindowTitle('ARKBOT  |  Joystick drive')
         self.setObjectName('root')
-        self.setStyleSheet(STYLE+"""
-        QComboBox {border:1px solid #3e526b;background:#223448;border-radius:5px;padding:6px 8px;}
-        QComboBox QAbstractItemView {background:#223448;color:white;}
-        """)
+        self.setStyleSheet(STYLE)
         size=self.screen().availableGeometry()
         self.resize(min(size.width()-32,1340),min(size.height()-55,820))
         self.models=[Walker(legacy_ik(124,80,-100)),Walker()]
@@ -155,11 +156,15 @@ class Drive(QWidget):
         root=layout(self,True,12,10)
         header=layout()
         root.addLayout(header)
-        label(header,'ARKBOT','brand')
+        header.addWidget(BrandBadge())
         label(header,'   Joystick drive','title',1)
         self.cameras={n:button(header,n,lambda n=n:self.camera(n),True)
                       for n in ('Chase','Top','Side')}
         self.cameras['Chase'].setChecked(True)
+        from arkbot.inspector import Inspector
+        self.inspect_button = button(header,'Servos && IK',lambda:self.inspector.toggle(),True)
+        self.inspector = Inspector(self,self.inspect_button,self.select)
+        self.browse=button(header,'Movements',self.open_movements)
         button(header,'Reset',self.reset)
         self.pause=button(header,'Pause',self.toggle)
         self.pause.setObjectName('play')
@@ -173,7 +178,7 @@ class Drive(QWidget):
             card.addLayout(row)
             label(row,'2027 gait' if i else 'v2.0.1 gait adaptation','title',1)
             stage=label(row,'Ready')
-            stage.setStyleSheet('color:'+GOLD+';font-weight:600;')
+            stage.setStyleSheet('color:'+HOT+';font-weight:600;')
             label(card,('RR → FL → RL → FR    ·    23 mm lift' if i else
                         'FL → RR → FR → RL    ·    40 mm lift')+'    ·    2.72 s cycle','small')
             v=FloorView(robot)
@@ -226,6 +231,11 @@ class Drive(QWidget):
         self.timer.timeout.connect(self.tick)
         self.draw()
         self.timer.start()
+
+    def open_movements(self):
+        self.resume_from_library = not self.paused
+        open_library(self, self.toggle if self.resume_from_library else None)
+        self.library.drive = self
 
     def change_rate(self,index):
         self.rate=(.5,1.,1.5,2.)[index]
@@ -331,8 +341,8 @@ class Drive(QWidget):
         for robot,v,(buttons,stage,info) in zip(self.models,self.views,self.cards):
             stage.setText(robot.fault or ('Paused' if self.paused else robot.stage))
             for i,(button,c) in enumerate(zip(buttons,robot.contacts)):
-                tint=RED if c.excess>.001 else MINT if c.closed else GOLD if c.state=='Touch' else '#a4b8ce'
-                edge=GOLD if self.chosen==i else '#374a62'
+                tint=RED if c.excess>.001 else CYAN if c.closed else ORANGE if c.state=='Touch' else SILVER
+                edge=ORANGE if self.chosen==i else LINE
                 if button.property('hint')!=(tint+edge):
                     button.setProperty('hint',tint+edge)
                     button.setStyleSheet(f'color:{tint};border-color:{edge};padding:5px 1px;')
@@ -341,6 +351,7 @@ class Drive(QWidget):
             info.setText(f'{LEGS[self.chosen]}     Yaw {q:.1f}°    ·    Pitch {p:.1f}°    ·    Knee {k:.1f}°    ·    Gap {robot.contacts[self.chosen].gap:.1f} mm')
             v.update()
         r=self.models[1]
+        self.inspector.sync(r,self.chosen,'Joystick   ·   2027 gait')
         self.status.setText('PAUSED' if self.paused else 'BODY VELOCITY')
         self.speed.setText(f'{hypot(*r.velocity[:2]):.1f} mm/s     {degrees(r.velocity[2]):+.1f}°/s')
         self.position.setText(f'X {r.xy[0]:.1f} mm     Y {r.xy[1]:.1f} mm')

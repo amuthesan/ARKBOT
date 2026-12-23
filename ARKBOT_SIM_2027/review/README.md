@@ -10,7 +10,7 @@ Open **Compare Gaits.command** on this Mac. Drag the timeline or press Play. The
 
 ![Support on the flat floor at 0.64 seconds](comparison.png)
 
-The green polygon connects the centres of feet whose switches are closed within the allowed travel. A negative margin places the gold dot outside that polygon. The dot is the projected chassis centre. The true centre of mass depends on the battery, electronics, leg positions and payload. Feet are treated as points and the body stays level at a fixed height. There is no force, compliance, slip or inertia model. A closed switch alone cannot establish weight bearing.
+The cyan polygon connects the centres of feet whose switches are closed within the allowed travel. A negative margin places the orange dot outside that polygon. The dot is the projected chassis centre. The true centre of mass depends on the battery, electronics, leg positions and payload. Feet are treated as points and the body stays level at a fixed height. There is no force, compliance, slip or inertia model. A closed switch alone cannot establish weight bearing.
 
 ## What the test showed
 

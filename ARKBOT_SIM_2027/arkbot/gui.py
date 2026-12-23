@@ -4,30 +4,10 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QWidget,QLabel,QPushButton,QDoubleSpinBox,QSlider,
                               QHBoxLayout,QVBoxLayout,QFrame,QFileDialog,QScrollArea)
 from .model import support, ik, Robot, LEGS, NAMES, LIMITS, PRESETS, HYST, fk, planted
-from .view import View, MINT, GOLD, RED
+from .view import View
+from .branding import BrandBadge
+from .palette import STYLE, CYAN, ORANGE, RED, SILVER
 
-STYLE = """
-QWidget { color: #e4ebf5; font-family: "Helvetica Neue", sans-serif; font-size: 13px; }
-QWidget#root {background:#0c1420;}
-QFrame#panel {background:#142030; border:1px solid #26374c; border-radius:12px;}
-QLabel#brand {font-weight:800; letter-spacing:2px; font-size:21px; color:#ffbb58;}
-QLabel#title {font-size:18px; font-weight:600;}
-QLabel#small {color:#9fb4cb; font-size:12px;}
-QLabel#heading {font-weight:700; color:#9cb3ce; font-size:11px; letter-spacing:1.5px;}
-QPushButton {background:#202f43; border:1px solid #34465c; border-radius:6px; padding:7px 11px; font-weight:500;}
-QPushButton:hover {background:#314960;}
-QPushButton:checked {background:#33445a; color:#ffbe61; border-color:#d19b53;}
-QPushButton#play {background:#ffb54d; color:#192233; font-weight:700; border:none; padding:8px 18px;}
-QPushButton#play:hover {background:#ffd490;}
-QDoubleSpinBox {border:1px solid #34495e; background:#0f1a29; border-radius:5px; padding:5px 3px; color:#e6edf6;}
-QSlider::groove:horizontal {height:4px; background:#36495e; border-radius:2px;}
-QSlider::sub-page:horizontal {background:#e3a64f; border-radius:2px;}
-QSlider::handle:horizontal {width:12px; margin:-4px 0; border-radius:6px; background:#ffc573;}
-QScrollArea, QScrollArea > QWidget > QWidget {background:transparent; border:none;}
-QScrollBar:vertical {width:6px;background:#132030;}
-QScrollBar::handle:vertical {background:#445975; border-radius:3px;}
-QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}
-"""
 
 
 def layout(parent=None,vertical=False,pad=0,space=8):
@@ -107,13 +87,17 @@ class Window(QWidget):
         root=layout(self,True,16,12)
         header=layout()
         root.addLayout(header)
-        label(header,"ARKBOT","brand")
+        header.addWidget(BrandBadge())
         header.addSpacing(9)
         label(header,"Quadruped kinematics","title")
         header.addStretch()
         for name in PRESETS:
             button(header,name,lambda name=name:self.preset(name))
         button(header,'Joystick',self.open_drive)
+        from arkbot.inspector import Inspector
+        self.inspect_button = button(header,'Servos && IK',lambda:self.inspector.toggle(),True)
+        self.inspector = Inspector(self,self.inspect_button,self.select)
+        button(header,'Movements',lambda:open_library(self,self.stop))
         self.walk=button(header,'Play walk',self.toggle)
         self.walk.setObjectName('play')
         body=layout(space=12)
@@ -319,6 +303,7 @@ class Window(QWidget):
     def refresh(self,error=''):
         b=self.bot
         i=self.selected
+        self.inspector.sync(b,i,'Kinematics   ·   '+('Manual' if self.phase is None else 'Walk'))
         self.name.setText(NAMES[i])
         self.cycle.blockSignals(True)
         self.cycle.setValue(round((self.phase or 0)*1000))
@@ -333,7 +318,7 @@ class Window(QWidget):
         for j,(c,(w,s,v)) in enumerate(zip(b.contacts,self.readings)):
             self.selectors[j].setChecked(i==j)
             w.setChecked(i==j)
-            color=RED if c.excess>.001 else MINT if c.closed else GOLD if c.state=='Touch' else '#a5b8ce'
+            color=RED if c.excess>.001 else CYAN if c.closed else ORANGE if c.state=='Touch' else SILVER
             s.setText('●  '+c.state)
             s.setStyleSheet('font-weight:600;color:'+color)
             value,unit=(c.excess,'excess') if c.excess>.001 else (c.gap,'gap') if c.gap>.0001 else (c.travel,'travel')
@@ -341,7 +326,7 @@ class Window(QWidget):
         warning=any(c.excess>.001 for c in b.contacts)
         self.status.setText(error or ('Travel exceeded. Raise the chassis or lift the affected foot.' if warning else
                             'XYZ tracks the uncompressed pad centre. Joint edits update the target.'))
-        self.status.setStyleSheet('color:'+(RED if error or warning else '#a6b9cf'))
+        self.status.setStyleSheet('color:'+(RED if error or warning else SILVER))
         self.view.update()
 
     def export(self):
@@ -368,3 +353,15 @@ def launch_drive():
     from PySide6.QtCore import QProcess
     script=Path(__file__).resolve().parents[1]/'review'/'drive.py'
     QProcess.startDetached(sys.executable,[str(script)])
+
+
+def open_library(window,pause):
+    from .library import Library
+    if pause is not None:pause()
+    if not hasattr(window,'library'):
+        window.library = Library()
+    if not window.library.isVisible() and not window.library.timer.isActive():
+        window.library.toggle()
+    window.library.showNormal()
+    window.library.raise_()
+    window.library.activateWindow()

@@ -1,6 +1,7 @@
 """Transform local CAD meshes to the same body frame used by the solver."""
 from math import sin, cos, radians
 import numpy as np
+from .palette import PAD_CLOSED, GUARD
 from .model import HIP, PITCH, L1, SIGNS, MESH
 
 
@@ -36,15 +37,15 @@ def parts(robot, selected, detail):
     base = matrix(to=(109,60,robot.height))
     if not detail:
         for name in ('body','lid','yaw','yaw2','yaw3','yaw4'):
-            yield name,base,{'body':0xA8BECE,'lid':0xDFE9F2}.get(name,0x39495F)
+            yield name,base,{'body':0xBAC4CC,'lid':0xEDF1F4}.get(name,0x39434D)
     for i,angles in enumerate(robot.angles):
         if detail and i!=selected: continue
         c = robot.contacts[i]
         frames = leg_frames(i,angles,c.travel)
-        colors = dict(hip=0x576C83,thigh=0x96AFC6,shin=0x657E98,guard=0xFFB13A,
-                      pad=0x42DBB5 if c.closed else 0x97A6BD, switch=0x27B1C0,
-                      pins=0xFFBB55,lever=0xE4EFFB,button=0xFF643E)
+        colors = dict(hip=0x606F7B,thigh=0xA6B6C1,shin=0x73838F,guard=GUARD,
+                      pad=PAD_CLOSED if c.closed else 0x9EAAB4, switch=0x0096BC,
+                      pins=0xFF943F,lever=0xE9EFF2,button=0xFF643E)
         for name,m in frames.items():
             if detail and name not in ('switch','lever','pins','button','pad'):continue
             key='motor' if name in ('knee','pitch') else name
-            yield key,matrix(to=(0,0,robot.height))@m,colors.get(name,0x354559)
+            yield key,matrix(to=(0,0,robot.height))@m,colors.get(name,0x39424C)

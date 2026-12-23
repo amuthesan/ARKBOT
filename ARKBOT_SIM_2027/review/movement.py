@@ -8,10 +8,15 @@ import sys
 from math import atan2, acos, hypot, degrees, cos, sin, radians
 from time import monotonic
 import numpy as np
-from compare import TransferRobot, OLD_ORDER
+if __package__:
+    from .compare import TransferRobot, OLD_ORDER
+else:
+    from compare import TransferRobot, OLD_ORDER
 from arkbot.model import Robot, LEGS, support, fk
-from arkbot.gui import launch_drive, layout, label, panel, button, STYLE
-from arkbot.view import View, MINT, GOLD, RED
+from arkbot.gui import open_library, launch_drive, layout, label, panel, button, STYLE
+from arkbot.view import View
+from arkbot.branding import BrandBadge
+from arkbot.palette import CYAN, ORANGE, RED, HOT, SILVER, LINE
 from PySide6.QtWidgets import QApplication, QWidget, QComboBox, QSlider
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QShortcut, QKeySequence
@@ -106,10 +111,7 @@ class Movement(QWidget):
         super().__init__()
         self.setWindowTitle('ARKBOT  |  Original vs current walk')
         self.setObjectName('root')
-        self.setStyleSheet(STYLE+"""
-        QComboBox {border:1px solid #3e526b; background:#223448; border-radius:5px; padding:6px 10px;}
-        QComboBox QAbstractItemView {background:#223448; color:white;}
-        """)
+        self.setStyleSheet(STYLE)
         screen=self.screen().availableGeometry()
         self.resize(min(1380,screen.width()-36),min(790,screen.height()-58))
         self.elapsed=0.
@@ -121,10 +123,14 @@ class Movement(QWidget):
         root=layout(self,True,14,12)
         top=layout()
         root.addLayout(top)
-        label(top,'ARKBOT','brand')
+        top.addWidget(BrandBadge())
         label(top,'   Forward walk','title',1)
         self.cameras={n:button(top,n,lambda n=n:self.camera(n),True) for n in ('Orbit','Top','Side')}
         self.cameras['Orbit'].setChecked(True)
+        from arkbot.inspector import Inspector
+        self.inspect_button = button(top,'Servos && IK',lambda:self.inspector.toggle(),True)
+        self.inspector = Inspector(self,self.inspect_button,self.select)
+        button(top,'Movements',lambda:open_library(self,lambda:self.toggle() if self.timer.isActive() else None))
         button(top,'Joystick',self.open_drive)
         self.selector=QComboBox()
         self.selector.addItems(['Current simulator','Trial · shift before lift'])
@@ -139,7 +145,7 @@ class Movement(QWidget):
             box.addLayout(head)
             title=label(head,'Original   /   v2.0.1' if j==0 else 'Current   /   2027','title',1)
             stage=label(head,'')
-            stage.setStyleSheet('color:'+GOLD+';font-weight:600;')
+            stage.setStyleSheet('color:'+HOT+';font-weight:600;')
             if j==0:
                 label(box,'2.72 s cycle    ·    40 mm lift    ·    FL → RR → FR → RL','small')
             else:
@@ -176,7 +182,7 @@ class Movement(QWidget):
         self.speed.currentIndexChanged.connect(self.change_speed)
         controls.addWidget(self.speed)
         self.selector.currentIndexChanged.connect(self.swap)
-        hint=label(root,'Both use the 2027 CAD and simulated switches.  Green = closed     ·     Grey = open     ·     Red = overtravel     |     Space pauses     ·     Drag either view to orbit','small')
+        hint=label(root,'Both use the 2027 CAD and simulated switches.  Cyan = closed     ·     Grey = open     ·     Red = overtravel     |     Space pauses     ·     Drag either view to orbit','small')
         hint.setWordWrap(True)
         self.shortcut=QShortcut(QKeySequence('Space'),self)
         self.shortcut.activated.connect(self.toggle)
@@ -257,13 +263,16 @@ class Movement(QWidget):
             action=robot.stage if j==0 else self.current_stage(phase)
             stage.setText(f'{action}    {int(phase*100):02d}%')
             for k,(control,c) in enumerate(zip(switches,robot.contacts)):
-                color=RED if c.excess>.001 else MINT if c.closed else GOLD if c.state=='Touch' else '#a4b8ce'
-                edge=GOLD if k==self.leg else '#374a62'
+                color=RED if c.excess>.001 else CYAN if c.closed else ORANGE if c.state=='Touch' else SILVER
+                edge=ORANGE if k==self.leg else LINE
                 control.setStyleSheet(f'color:{color}; border-color:{edge};padding:6px 1px;')
                 control.setText(LEGS[k]+'  '+c.state)
             q,p,knee=robot.angles[self.leg]
             info.setText(f'{LEGS[self.leg]}     Yaw {q:.1f}°    ·    Pitch {p:.1f}°    ·    Knee {knee:.1f}°    ·    Gap {robot.contacts[self.leg].gap:.1f} mm')
             view.update()
+
+        profile = 'Weight transfer' if self.selector.currentIndex() else '2027 gait'
+        self.inspector.sync(self.models[1],self.leg,f'{profile}   ·   {phase_now*period:.2f} s')
 
     def current_stage(self,phase):
         part=(phase*4)%1

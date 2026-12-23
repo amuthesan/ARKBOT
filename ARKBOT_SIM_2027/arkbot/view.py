@@ -7,9 +7,7 @@ from .model import fk, LEGS
 from .scene import parts, leg_frames, matrix
 from .raster import Renderer
 
-MINT = '#46e5ba'
-GOLD = '#ffb54d'
-RED = '#ff806e'
+from .palette import ORANGE, CYAN, RED, SILVER, INK, FIELD, LINE, TEXT
 
 
 class View(QWidget):
@@ -78,8 +76,8 @@ class View(QWidget):
         painter=QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         grad=QLinearGradient(0,0,0,h)
-        grad.setColorAt(0,QColor('#141f2e'))
-        grad.setColorAt(1,QColor('#233448'))
+        grad.setColorAt(0,QColor('#12171c'))
+        grad.setColorAt(1,QColor('#2e3943'))
         painter.fillRect(self.rect(),grad)
         self.labels=[]
         if not self.detail:
@@ -87,19 +85,19 @@ class View(QWidget):
                 self.draw_floor(painter,pt)
             else:
                 for i in range(-1000,1001,25):
-                    painter.setPen(QPen(QColor(122,161,190,48 if i%100==0 else 19),.8))
+                    painter.setPen(QPen(QColor(144,169,186,48 if i%100==0 else 19),.8))
                     painter.drawLine(pt([i,-1000,0]),pt([i,1000,0]))
                     painter.drawLine(pt([-1000,i,0]),pt([1000,i,0]))
             shadow=QRadialGradient(pt([0,0,0]),185*scale)
-            shadow.setColorAt(0,QColor(1,9,18,176))
-            shadow.setColorAt(1,QColor(1,9,18,0))
+            shadow.setColorAt(0,QColor(2,6,9,176))
+            shadow.setColorAt(1,QColor(2,6,9,0))
             painter.setBrush(shadow)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawEllipse(pt([0,0,0]),185*scale,185*scale)
             for i,c in enumerate(b.contacts):
                 x,y,_=fk(i,b.angles[i])
                 pos=pt([x,y,0])
-                color=RED if c.excess>.001 else MINT if c.closed else '#95adc9'
+                color=RED if c.excess>.001 else CYAN if c.closed else SILVER
                 painter.setPen(QPen(QColor(color),1.5))
                 shade=QColor(color)
                 shade.setAlpha(55 if c.closed else 14)
@@ -119,29 +117,29 @@ class View(QWidget):
         for i,p in self.labels:
             rect=QRectF(p.x()-16,p.y()-11,32,22)
             sel=i==self.selected
-            painter.setBrush(QColor(GOLD if sel else '#112030'))
-            painter.setPen(QPen(QColor(GOLD if sel else '#506780'),1))
+            painter.setBrush(QColor(ORANGE if sel else FIELD))
+            painter.setPen(QPen(QColor(ORANGE if sel else '#62727f'),1))
             painter.drawRoundedRect(rect,5,5)
-            painter.setPen(QColor('#101925' if sel else '#cbd9e7'))
+            painter.setPen(QColor(INK if sel else TEXT))
             painter.drawText(rect,Qt.AlignmentFlag.AlignCenter,LEGS[i])
         if self.detail:
-            painter.setPen(QColor('#b8c9dc'))
+            painter.setPen(QColor(SILVER))
             painter.drawText(20,29,f'{LEGS[self.selected]}    /    Guard and shin hidden')
             c=b.contacts[self.selected]
-            painter.setPen(QColor(RED if c.excess>.001 else MINT if c.closed else GOLD))
+            painter.setPen(QColor(RED if c.excess>.001 else CYAN if c.closed else ORANGE))
             painter.drawText(20,51,f'{c.state}    /    {c.travel:.2f} mm travel')
             if w>560 and .8<self.zoom<1.2 and abs(self.az+20)<20 and abs(self.el-9)<20:
                 for text,point,offset in [('Switch',[-85,-110,18],-12),('Lever',[-85,-118,26],17),
                                           ('Sliding tip',[-83,-148,14],0)]:
                     base=pt((s@[*point,1])[:3]+[0,0,b.height])
                     anchor=QPointF(w*.78,base.y()+offset)
-                    painter.setPen(QPen(QColor('#b1c6dc'),1))
+                    painter.setPen(QPen(QColor(SILVER),1))
                     painter.drawLine(base,anchor)
                     painter.drawEllipse(base,2,2)
                     painter.drawText(anchor+QPointF(8,4),text)
         else:
             origin=QPointF(52,h-48)
-            for j,(letter,color) in enumerate(zip('XYZ',['#ff8477',MINT,'#83baff'])):
+            for j,(letter,color) in enumerate(zip('XYZ',[RED,CYAN,'#e0ebf3'])):
                 v=QPointF(*rot[:2,j])
                 if v.manhattanLength()<.12: continue
                 painter.setPen(QPen(QColor(color),2))

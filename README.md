@@ -1,23 +1,43 @@
+<p align="center">
+  <a href="ARKBOT_SIM_2027/assets/Arkbot.png"><img src="logo/ARKBOT-2027.png" width="342" alt="ARKBOT"></a>
+</p>
+
 # ARKBOT 2027
 
-**v3.0.0-rc.1** brings the 2027 joystick simulator and the ESP32-C6 walking controller into one repository. Both use the same measured leg geometry, foot order and 20 ms motion step. The new drive mode defaults to preview. The existing Commander and calibration routes can still actuate hardware.
+Explore a 12-servo quadruped in a Python CAD simulator and preview its walking controller on an ESP32-C6. Drive two gait profiles side by side, replay **45 movements**, or pause any step to inspect the foot switches and inverse kinematics.
 
-![Joystick comparison](ARKBOT_SIM_2027/Joystick%20preview.png)
+![Joystick control comparing the v2.0.1 and 2027 gaits](ARKBOT_SIM_2027/Joystick%20preview.png)
 
 ## Run the simulator
 
-On macOS, open [Joystick Drive.command](ARKBOT_SIM_2027/Joystick%20Drive.command). The launcher uses Python 3.13 when available. The CAD renderer requires a C++17 compiler. With a Python environment already active, run the following from the project root.
+The simulator runs without a robot connected. Use Python 3.13 and a C++17 compiler for the CAD renderer. On macOS, double-click a launcher in the downloaded [simulator folder](ARKBOT_SIM_2027). From a terminal, install the dependencies in an active virtual environment.
 
 ```sh
 cd ARKBOT_SIM_2027
-python -m pip install -r requirements.txt -r requirements-gamepad.txt
-python review/drive.py
+python -m pip install -r requirements.txt
+python movements.py --inspect
 ```
 
-- Drag the stick or use W/S for forward and reverse, A/D for steering and Q/E for sideways motion. Space pauses the simulation.
-- [Joystick controls](ARKBOT_SIM_2027/Joystick.md) cover gamepad input and the flat-ground model.
-- [Kinematics and switches](ARKBOT_SIM_2027/README.md) covers the 12 joint controls, XYZ targets and CSV export.
-- [Gait comparison](ARKBOT_SIM_2027/review/README.md) compares the previous controller with the new planner. The legacy joystick gait is adapted for steering. Use `python review/movement.py` to replay the original forward sequence.
+| Start here | macOS launcher | Python command |
+| --- | --- | --- |
+| [Movement library and servo monitor](ARKBOT_SIM_2027/README.md#movement-library) | Movement Library.command | `python movements.py --inspect` |
+| [Joystick and keyboard](ARKBOT_SIM_2027/Joystick.md) | Joystick Drive.command | `python review/drive.py` |
+| [Pose controls and foot switches](ARKBOT_SIM_2027/README.md#try-the-switches) | Start ARKBOT.command | `python main.py` |
+| [Original and current gait comparison](ARKBOT_SIM_2027/review/README.md) | Original vs Current.command | `python review/movement.py` |
+
+Select **Joystick drive** in the library to steer with the on-screen stick, **W/S** to walk, **A/D** to turn and **Q/E** to strafe. Press **Space** to pause. For a physical gamepad, install `python -m pip install -r requirements-gamepad.txt` and select **Gamepad**.
+
+## Simulator screenshots
+
+| Movement library · stair climbing | Servo monitor · live joint calculations |
+| --- | --- |
+| ![Stair climbing with the foot contact timeline](ARKBOT_SIM_2027/Movement%20library.png) | ![All twelve simulated servo targets and the selected leg's IK equations](ARKBOT_SIM_2027/Servo%20monitor.png) |
+| **Kinematics · pose controls** | **Foot switch · sliding pad and lever** |
+| ![Adjusting joint angles and XYZ targets](ARKBOT_SIM_2027/ARKBOT%20preview.png) | ![Foot switch assembly and pad travel](ARKBOT_SIM_2027/Switch%20preview.png) |
+| **Forward walk · gait timing** | **Support · foot contact geometry** |
+| ![Original and current walking sequences](ARKBOT_SIM_2027/review/Original%20vs%20Current.png) | ![Chassis centre relative to the contacting feet](ARKBOT_SIM_2027/review/comparison.png) |
+
+Open **Servos & IK** and click a leg to trace its toe target through the solver. The displayed angles and PWM counts assume zero trim. The simulator models joint geometry and switch travel. It does not calculate balance, contact forces or available servo torque. Begging, self-righting and two-legged balancing remain disabled.
 
 ## Build and preview on the XIAO ESP32-C6
 
