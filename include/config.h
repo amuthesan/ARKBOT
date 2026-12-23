@@ -1,12 +1,33 @@
 #pragma once
 
 #include <Arduino.h>
+#if __has_include("arkbot_local.h")
+#include "arkbot_local.h"
+#endif
+#ifndef WIFI_STA_SSID
+#define WIFI_STA_SSID ""
+#endif
+#ifndef WIFI_STA_PASS
+#define WIFI_STA_PASS ""
+#endif
+#ifndef WIFI_AP_PASS
+#define WIFI_AP_PASS ""
+#endif
+#ifndef ARKBOT_LIVE_DRIVE
+#define ARKBOT_LIVE_DRIVE 0
+#endif
+#ifndef ARKBOT_FOOT_PINS
+#define ARKBOT_FOOT_PINS -1, -1, -1, -1
+#endif
+#ifndef ARKBOT_SWITCH_ACTIVE_LOW
+#define ARKBOT_SWITCH_ACTIVE_LOW 1
+#endif
 
 // ==========================================
 // Project Branding & Metadata
 // ==========================================
 #define ROBOT_NAME        "ARK-BOT"
-#define ROBOT_VERSION     "v2.0.1"
+#define ROBOT_VERSION     "v3.0.0-rc.1"
 
 
 
@@ -54,12 +75,12 @@ const float STAND_SEAT_SPEED  = 2.0f;
 // ==========================================
 // Wi-Fi Configuration (Home Station + SoftAP Fallback)
 // ==========================================
-#define WIFI_STA_SSID      "AKR Home"
-#define WIFI_STA_PASS      "brandy78755862"
+
+
 #define MDNS_HOSTNAME      "arkbot"     // Accessible via http://arkbot.local
 
 #define WIFI_AP_SSID       "ARK-BOT-AP"
-#define WIFI_AP_PASS       "12345678"   // Minimum 8 characters
+
 #define WIFI_AP_CHANNEL    1
 #define WIFI_MAX_CONN      4
 

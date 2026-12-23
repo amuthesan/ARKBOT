@@ -4,6 +4,45 @@ Comprehensive API reference and integration guide for external developers buildi
 
 ---
 
+## Joystick drive
+
+The 2027 motion service runs at 50 Hz. Its explicit leg order is **FL, FR, RL, RR**. The older `sites`, `angles`, `pwr` and legacy control endpoints retain **FR, RR, FL, RL**. Use the nested `drive` object for the new planner.
+
+### Quick start
+
+From a released controller, open `/drive` and select Preview, or send these newline-terminated USB serial commands. The last command exits the session. For continuous motion, refresh the axes at approximately 10–15 Hz.
+
+```text
+drive preview
+drive stick 0.5 0 0.2
+drive stick 0 0 0
+drive status
+drive exit
+```
+
+| Request | Behaviour |
+|---|---|
+| GET `/api/drive` | Current session, joint targets, contacts and faults |
+| POST `/api/drive` with `mode=preview` | Enter a software-only drive session from released idle |
+| POST with `mode=stick&forward=0.5&left=0&turn=0.2` | Set all three normalized axes together |
+| POST with `mode=stop` | Clear velocity demand, finish the current landing and require a neutral command before moving again |
+| POST with `mode=exit` | Leave the session and release live outputs |
+| USB `drive arm` | Start a locally configured live session only. No web arming |
+
+POST bodies use form encoding. Each axis must be finite and within −1 to +1. The body frame uses positive X forward, positive Y left and positive turn counterclockwise. The nominal limits are 21 mm/s and 4.8°/s with a shared motion budget. Stop also takes effect after 300 ms without renewed nonzero input. Send all zeroes before resuming. These are software controls, not an emergency power disconnect.
+
+The response exposes `mode`, `order`, `wired`, `raw`, `closed`, `expired`, `fault`, `swing`, `tick`, `x_mm`, `y_mm`, `heading_deg` and `joints`. Contact bit 0 is FL, bit 1 FR, bit 2 RL and bit 3 RR. With no pins configured both masks are null. The swing index is −1 between steps. Each joint row contains yaw, pitch and knee bend in geometric degrees. Reported body pose is integrated motion, not measured odometry. Invalid axes return HTTP 400. Invalid mode transitions or commands when another owner controls motion return 409.
+
+### Hardware configuration
+
+The standard build disables **live joystick output**. To prepare a separate hardware build, copy `include/arkbot_local.h.example` to `include/arkbot_local.h`, which Git ignores. Supply verified GPIO assignments, contact polarity and measured trim values. The first row is FL. The default assumes active-low contacts and pull-ups. Four distinct GPIOs are required. Verify the complete wiring and read the masks with outputs released. The code rejects several reserved board signals but cannot detect all expansion-board conflicts.
+
+With `ARKBOT_LIVE_DRIVE` enabled, `drive arm` requires a detected PCA9685, a released legacy controller and four debounced contacts. It immediately commands the initial stance. Check the supported chassis, servo direction, zeroes, pulse range, travel and a physical means of disconnecting actuator power before arming. The nominal 102–512 PWM counts and mirrored angles come from the older board mapping. Physical accuracy, travel and loaded stability are unverified.
+
+Switch state changes require three equal 20 ms samples. The controller checks supporting contacts and verifies that the lifted switch opens. Unexpected early contact, failed release, missed touchdown, reach errors or PWM write failures latch a fault and stop motion updates. It allows up to 300 ms for touchdown and holds the last output on fault. Inspect the mechanism before exiting and rearming. The legacy IMU levelling corrections are not applied to the new planner.
+
+The classic endpoints below describe v2 compatibility. Release all outputs before starting preview. The firmware keeps saved Wi-Fi settings in NVS. With no local AP key, the controller creates one on boot and displays it only via the USB `ap-key` command. Restrict access to the device network.
+
 ## 📑 Table of Contents
 
 1. [System Architecture & Connectivity](#1-system-architecture--connectivity)
@@ -48,9 +87,9 @@ ARK-BOT exposes two primary control interfaces:
 - **mDNS Hostname**: `http://arkbot.local`
 - **SoftAP Mode (Fallback/Direct)**:
   - **SSID**: `ARK-BOT-AP`
-  - **Password**: `12345678`
+  - **Password** from the USB serial command `ap-key`, or the locally configured value.
   - **IP Address**: `http://192.168.4.1`
-- **CORS Support**: All HTTP endpoints send `Access-Control-Allow-Origin: *` headers, allowing direct cross-origin browser requests (e.g. from local web apps or companion dashboards).
+- **CORS Support**: Legacy HTTP endpoints send `Access-Control-Allow-Origin: *` headers, allowing direct cross-origin browser requests (e.g. from local web apps or companion dashboards).
 
 ---
 
@@ -130,7 +169,7 @@ Returns real-time telemetry, battery measurements, MPU6050 IMU attitude, active 
 ```json
 {
   "robot": "ARK-BOT",
-  "version": "v2.0.1",
+  "version": "v3.0.0-rc.1",
   "pca": true,
   "pcaReady": true,
   "mode": "STAND (Normal: -100mm)",
@@ -366,7 +405,7 @@ Updates the calibration multiplier used to calculate battery pack voltage from t
 - **`GET /api/wifi/status`**: Returns Station IP, SoftAP IP, MAC address, mDNS hostname, active RSSI, and uptime.
 - **`POST /api/wifi/save`**: Saves new Station credentials (`ssid`, `pass`) to NVS and attempts connection.
 - **`POST /api/wifi/reconnect`**: Forces Wi-Fi reconnect with saved credentials.
-- **`POST /api/wifi/reset`**: Resets Wi-Fi configuration back to firmware defaults (`AKR Home`).
+- **`POST /api/wifi/reset`**: Resets Wi-Fi configuration back to firmware defaults (empty unless set locally).
 
 ---
 
@@ -419,7 +458,7 @@ Send JSON objects terminated by a newline (`\n`):
 {"set_bat_mult": 5.06586}
 ```
 
-#### 7. Enable / Disable Continuous 20Hz Telemetry Streaming
+#### 7. Enable / Disable Continuous Telemetry Streaming
 ```json
 {"stream": true}
 ```

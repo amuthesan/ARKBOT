@@ -1,0 +1,17 @@
+#pragma once
+// Copy to arkbot_local.h for your board. Do not commit private settings.
+// Wi-Fi station credentials can also be provisioned through Setup.
+// #define WIFI_STA_SSID "your-network"
+// #define WIFI_STA_PASS "your-station-password"
+// #define WIFI_AP_PASS "your-distinct-access-point-password"
+
+// Replace each -1 with a verified free GPIO in FL, FR, RL, RR order.
+// These are raw GPIO numbers. Check board and expansion-board assignments.
+#define ARKBOT_FOOT_PINS -1, -1, -1, -1
+#define ARKBOT_SWITCH_ACTIVE_LOW 1
+
+// Only enable after calibration and verification of support feedback.
+// Each row uses yaw, pitch, knee offsets in servo degrees. These zeroes
+// illustrate the format. They are not calibration data for your hardware.
+#define ARKBOT_SERVO_TRIMS {{0,0,0},{0,0,0},{0,0,0},{0,0,0}}
+#define ARKBOT_LIVE_DRIVE 0

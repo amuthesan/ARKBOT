@@ -8,7 +8,7 @@
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
 #include <ESPmDNS.h>
-#include "esp_private/brownout.h"
+#include <esp_random.h>
 
 #include "config.h"
 #include "web_page.h"
@@ -60,15 +60,6 @@ const float turn_x1 = (temp_a - length_side) / 2;
 const float turn_y1 = y_start + y_step / 2;
 const float turn_x0 = turn_x1 - temp_b * cos(temp_alpha);
 const float turn_y0 = temp_b * sin(temp_alpha) - turn_y1 - length_side;
-
-// PCA9685 Servo Channel Mapping:
-// servo_pin[4][3] = { {2, 3, 4}, {5, 6, 7}, {8, 9, 10}, {11, 12, 13} }
-const int servo_pin[4][3] = {
-    {2, 3, 4},     // Leg 0 (FR)
-    {5, 6, 7},     // Leg 1 (RR)
-    {8, 9, 10},    // Leg 2 (FL)
-    {11, 12, 13}   // Leg 3 (RL)
-};
 
 // Real-time coordinates & speed
 volatile float site_now[4][3];
@@ -125,10 +116,14 @@ volatile bool stopRequested = false;
 // Persistent Wi-Fi Credentials
 String staSsid = WIFI_STA_SSID;
 String staPass = WIFI_STA_PASS;
+String runtimeApKey;
 
 // Task Handles
 TaskHandle_t kinematicsTaskHandle = NULL;
 TaskHandle_t actionTaskHandle = NULL;
+
+QueueHandle_t actionQueue = NULL;
+#include "drive_runtime.h"
 
 // Forward Declarations
 bool probeI2C(uint8_t address);
@@ -518,7 +513,10 @@ void setServoAngle(int channel, int angle) {
     if (!pcaReady || channel < 0 || channel > 15) return;
     int pulse = angleToPulse(angle);
     if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-        pwm.setPWM(channel, 0, pulse);
+        // Recheck under the bus lock so a later IK frame cannot undo a release.
+        for (int l=0; l<4; ++l) for (int j=0; j<3; ++j)
+            if (SERVO_CHANNELS[l][j]==channel && servoEnabled[l][j])
+                pwm.setPWM(channel, 0, pulse);
         if (i2cMutex) xSemaphoreGive(i2cMutex);
     }
 }
@@ -549,6 +547,10 @@ void calibrateAllServos(bool sequential) {
 }
 
 void setMasterPower(bool enable) {
+    if (!enable) {
+        if (isActionRunning) stopRequested = true;
+        if (actionQueue) xQueueReset(actionQueue);
+    }
     kinematicsActive = false;
     for (int l = 0; l < NUM_LEGS; l++) {
         for (int j = 0; j < SERVOS_PER_LEG; j++) {
@@ -558,7 +560,7 @@ void setMasterPower(bool enable) {
                 setServoAngle(ch, currentAngles[l][j]);
             } else if (pcaReady) {
                 if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-                    pwm.setPWM(ch, 0, 0);
+                    pwm.setPWM(ch, 0, 4096);
                     if (i2cMutex) xSemaphoreGive(i2cMutex);
                 }
             }
@@ -575,7 +577,10 @@ void setServoPower(int leg, int joint, bool enable) {
     if (enable) {
         setServoAngle(ch, currentAngles[leg][joint]);
     } else if (pcaReady) {
-        pwm.setPWM(ch, 0, 0);
+        if (i2cMutex && xSemaphoreTake(i2cMutex,pdMS_TO_TICKS(100))==pdTRUE){
+            pwm.setPWM(ch, 0, 4096);
+            xSemaphoreGive(i2cMutex);
+        }
     }
 }
 
@@ -599,7 +604,7 @@ void initKinematicsSites() {
             site_now[i][j] = site_expect[i][j];
             temp_speed[i][j] = 0;
             currentAngles[i][j] = 90;
-            servoEnabled[i][j] = true;
+            servoEnabled[i][j] = false;
         }
     }
 }
@@ -728,7 +733,7 @@ void kinematicsTask(void* parameter) {
     float alpha, beta, gamma;
 
     for (;;) {
-        if (kinematicsActive) {
+        if (!joystick::update() && kinematicsActive) {
             // Compute active stabilization target vertical offsets if standing
             float targetDz[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
@@ -1532,7 +1537,7 @@ struct ActionRequest {
     float speed;
 };
 
-QueueHandle_t actionQueue = NULL;
+
 
 void actionTask(void* parameter) {
     ActionRequest req;
@@ -1546,8 +1551,13 @@ void actionTask(void* parameter) {
             }
 
             // Enable kinematics solver during active locomotion / gestures
-            kinematicsActive = true;
-            isActionRunning = true;
+            {
+                if (!joystick::mutex) continue;
+                joystick::Lock lock;
+                if (joystick::mode!=joystick::Off) continue;
+                kinematicsActive = true;
+                isActionRunning = true;
+            }
             stopRequested = false;
             speed_multiple = req.speed > 0 ? req.speed : 1.0f;
 
@@ -1620,6 +1630,10 @@ void actionTask(void* parameter) {
 }
 
 void executeAction(const String& act, int steps, float spd) {
+    if (joystick::busy()) {
+        if (act=="stop") joystick::command("stop");
+        return;
+    }
     if (act == "stop") {
         stopRequested = true;
         isActionRunning = false;
@@ -1719,7 +1733,7 @@ void sendSerialTelemetryJson() {
     s += ",\"dz\":[";
     s += String(currentStabDz[0], 1) + "," + String(currentStabDz[1], 1) + "," + String(currentStabDz[2], 1) + "," + String(currentStabDz[3], 1);
     s += "]}";
-    s += "}";
+    s += ",\"drive\":" + joystick::status() + "}";
     Serial.println(s);
 }
 
@@ -1727,6 +1741,21 @@ void parseSerialCommand(const String& cmd) {
     String trimmed = cmd;
     trimmed.trim();
     if (trimmed.length() == 0) return;
+    if (trimmed.startsWith("drive ")) {
+        joystick::serial(trimmed.substring(6));
+        return;
+    }
+    if (trimmed=="ap-key") {
+        Serial.println(WiFi.softAPIP());
+        if (!strlen(WIFI_AP_PASS)) Serial.println(runtimeApKey);
+        return;
+    }
+    if (joystick::busy()) {
+        if (trimmed=="stop" || trimmed.indexOf("\"stop\"")>=0) joystick::command("stop");
+        else if (trimmed.indexOf("\"status\"")>=0 || trimmed.indexOf("\"telemetry\"")>=0) sendSerialTelemetryJson();
+        else Serial.println(F("{\"error\":\"exit drive first\"}"));
+        return;
+    }
 
     // 1. Structured JSON Command from Companion GUI
     if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
@@ -2064,6 +2093,7 @@ void handleSetBatteryMultiplier() {
 }
 
 void handleCalibrateImu() {
+    if (joystick::rejectLegacy()) return;
     server.sendHeader("Access-Control-Allow-Origin", "*");
     calibrateMPU6050();
     server.send(200, "application/json", "{\"status\":\"ok\",\"pitch_off\":" + String(imuPitchOffset, 2) + ",\"roll_off\":" + String(imuRollOffset, 2) + "}");
@@ -2192,6 +2222,7 @@ void handleStatus() {
     json += "\"mode\":\"" + (pcaReady ? currentMode : "PCA OFFLINE") + "\",";
     json += "\"walk_height\":\"" + currentWalkHeight + "\",";
     json += "\"moving\":" + String((pcaReady && isActionRunning) ? "true" : "false") + ",";
+    json += "\"drive\":" + joystick::status() + ",";
     json += "\"uptime\":" + String(millis() / 1000) + ",";
     json += "\"extAntenna\":" + String(useExternalAntenna ? "true" : "false") + ",";
     json += "\"rssi\":" + String(cachedRssi) + ",";
@@ -2276,7 +2307,22 @@ void handleStatus() {
 }
 
 void handleAction() {
+    if (joystick::busy()) {
+        if (server.arg("action")=="stop") {
+            joystick::command("stop");
+            server.send(200,"application/json",joystick::status());
+        } else joystick::rejectLegacy();
+        return;
+    }
     server.sendHeader("Access-Control-Allow-Origin", "*");
+    if (server.arg("action")!="stop") {
+        bool enabled=false;
+        for (const auto &leg: servoEnabled) for(bool on:leg) enabled|=on;
+        if (!enabled) {
+            server.send(409, "application/json", "{\"error\":\"initialize legacy servos first\"}");
+            return;
+        }
+    }
     if (server.hasArg("height")) {
         setWalkingHeight(server.arg("height"));
     }
@@ -2286,12 +2332,7 @@ void handleAction() {
         return;
     }
 
-    if (!pcaReady && probeI2C(PCA9685_I2C_ADDRESS)) {
-        pwm.begin();
-        pwm.setOscillatorFrequency(27000000);
-        pwm.setPWMFreq(SERVO_FREQ);
-        pcaReady = true;
-    }
+
 
     if (!pcaReady) {
         server.send(503, "application/json", "{\"status\":\"error\",\"error\":\"PCA9685 driver offline (0x40)\"}");
@@ -2325,6 +2366,7 @@ void handleSetAntenna() {
 }
 
 void handleSetServo() {
+    if (joystick::rejectLegacy()) return;
     server.sendHeader("Access-Control-Allow-Origin", "*");
     if (!server.hasArg("leg") || !server.hasArg("joint") || !server.hasArg("angle")) {
         server.send(400, "application/json", "{\"error\":\"Missing parameters (leg, joint, angle)\"}");
@@ -2350,6 +2392,13 @@ void handleSetServo() {
 }
 
 void handlePower() {
+    if (joystick::busy()) {
+        if (server.arg("target")=="all" && server.arg("state")=="0") {
+            bool ok=joystick::command("exit");
+            server.send(ok?200:503,"application/json",joystick::status());
+        } else joystick::rejectLegacy();
+        return;
+    }
     server.sendHeader("Access-Control-Allow-Origin", "*");
     String target = server.hasArg("target") ? server.arg("target") : "all";
     bool state = server.hasArg("state") ? (server.arg("state").toInt() == 1) : true;
@@ -2368,6 +2417,7 @@ void handlePower() {
 }
 
 void handleInit() {
+    if (joystick::rejectLegacy()) return;
     server.sendHeader("Access-Control-Allow-Origin", "*");
     String type = server.hasArg("type") ? server.arg("type") : "all";
     calibrateAllServos(type == "wave");
@@ -2483,6 +2533,7 @@ void handleWifiReset() {
 }
 
 void handleReboot() {
+    if (joystick::rejectLegacy()) return;
     server.sendHeader("Access-Control-Allow-Origin", "*");
     server.send(200, "application/json", "{\"success\":true,\"message\":\"Rebooting...\"}");
     delay(400);
@@ -2497,6 +2548,7 @@ void handleUpdatePage() {
 }
 
 void handleUpdateDone() {
+    if (joystick::rejectLegacy()) return;
     server.sendHeader("Connection", "close");
     server.sendHeader("Access-Control-Allow-Origin", "*");
     if (Update.hasError()) {
@@ -2509,6 +2561,7 @@ void handleUpdateDone() {
 }
 
 void handleUpdateUpload() {
+    if (joystick::busy()) return;
     HTTPUpload& upload = server.upload();
     if (upload.status == UPLOAD_FILE_START) {
         Serial.printf("[OTA] Update started: %s\n", upload.filename.c_str());
@@ -2554,14 +2607,14 @@ void handleUpdateUpload() {
 // Setup & Loop
 // ==========================================
 void setup() {
-    // 0. Disable brownout detector reset to prevent MCU reboot during servo current surges
-    esp_brownout_disable();
+    // Retain the platform brownout protection.
 
     Serial.begin(115200);
     Serial.setTimeout(5);
 
     // 1. Create FreeRTOS Mutex for Thread-Safe I2C Hardware Bus Access
     i2cMutex = xSemaphoreCreateMutex();
+    joystick::init();
 
     // 2. I2C Bus & OLED Display Initialization
     Wire.begin();
@@ -2585,18 +2638,21 @@ void setup() {
     initStabilization();
 
     // 4. PCA9685 16-Channel PWM Servo Driver
-    if (probeI2C(PCA9685_I2C_ADDRESS)) {
-        if (i2cMutex && xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-            pwm.begin();
+    if (probeI2C(PCA9685_I2C_ADDRESS) && i2cMutex &&
+        xSemaphoreTake(i2cMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+        pcaReady=pwm.begin();
+        if (pcaReady) {
             pwm.setOscillatorFrequency(27000000);
             pwm.setPWMFreq(SERVO_FREQ);
-            if (i2cMutex) xSemaphoreGive(i2cMutex);
         }
-        pcaReady = true;
-        currentMode = "ALL @ 90deg";
+        xSemaphoreGive(i2cMutex);
+    }
+    if (pcaReady) {
+        currentMode = "RELEASED";
         Serial.println(F("[OK] PCA9685 Driver initialized (0x40)"));
         delay(150);
-        calibrateAllServos(true);
+        setMasterPower(false);
+        stopRequested = false;
     } else {
         pcaReady = false;
         currentMode = "PCA OFFLINE";
@@ -2623,11 +2679,21 @@ void setup() {
 
     // Wi-Fi Setup
     WiFi.mode(WIFI_AP_STA);
-    WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASS, WIFI_AP_CHANNEL, 0, WIFI_MAX_CONN);
-    WiFi.begin(staSsid.c_str(), staPass.c_str());
+    runtimeApKey = WIFI_AP_PASS;
+    if (!runtimeApKey.length()) {
+        char key[25];
+        snprintf(key,sizeof(key),"%08lx%08lx%08lx",(unsigned long)esp_random(),
+                 (unsigned long)esp_random(),(unsigned long)esp_random());
+        runtimeApKey=key;
+        Serial.println(F("Use ap-key on USB serial to display the temporary AP key."));
+    }
+    if (runtimeApKey.length()>=8 && runtimeApKey.length()<=63)
+        WiFi.softAP(WIFI_AP_SSID, runtimeApKey.c_str(), WIFI_AP_CHANNEL, 0, WIFI_MAX_CONN);
+    else WiFi.mode(WIFI_STA);
+    if (staSsid.length()) WiFi.begin(staSsid.c_str(), staPass.c_str());
 
     unsigned long startAttempt = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 4000) {
+    while (staSsid.length() && WiFi.status() != WL_CONNECTED && millis() - startAttempt < 4000) {
         delay(250);
         Serial.print(F("."));
     }
@@ -2650,6 +2716,9 @@ void setup() {
 
     // Web Routes
     server.on("/", HTTP_GET, handleCommander);
+    server.on("/drive",HTTP_GET,[]{server.send_P(200,"text/html",DRIVE_PAGE);});
+    server.on("/api/drive",HTTP_GET,[]{server.send(200,"application/json",joystick::status());});
+    server.on("/api/drive",HTTP_POST,joystick::http);
     server.on("/calib", HTTP_GET, handleCalib);
     server.on("/gyro", HTTP_GET, handleGyro);
     server.on("/setup", HTTP_GET, handleSetup);
@@ -2683,7 +2752,7 @@ void setup() {
     xTaskCreatePinnedToCore(
         kinematicsTask,
         "KinematicsTask",
-        4096,
+        8192,
         NULL,
         2, // High priority
         &kinematicsTaskHandle,
@@ -2700,7 +2769,7 @@ void setup() {
         0
     );
 
-    Serial.println(F("[OK] ARK-BOT System Ready in Neutral 90 deg Calibrated Stance."));
+    Serial.println(F("[OK] ARK-BOT System ready. Outputs released. Visit /drive for preview."));
 }
 
 void loop() {
@@ -2747,9 +2816,9 @@ void loop() {
         sampleBatteryVoltage();
     }
 
-    // Periodic Serial JSON Telemetry Stream (20Hz / 50ms)
+    // Bound serial telemetry to fit the larger JSON frames at 115200 baud
     static unsigned long lastSerialTelem = 0;
-    if (serialTelemetryStream && (millis() - lastSerialTelem >= 50)) {
+    if (serialTelemetryStream && (millis() - lastSerialTelem >= (joystick::busy()?150:100))) {
         lastSerialTelem = millis();
         sendSerialTelemetryJson();
     }

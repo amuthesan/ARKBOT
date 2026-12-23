@@ -4,6 +4,15 @@ All notable changes to the **ARK-BOT** project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v3.0.0-rc.1 — 2026-12-23
+
+- Added the Python CAD simulator, virtual joystick, optional gamepad, side-by-side replay and foot switch diagnostics.
+- Added the 50 Hz 2027 joystick planner for XIAO ESP32-C6 with a browser controller at `/drive`, serial commands, a 300 ms input timeout and debounced foot feedback for configured hardware.
+- Started PWM outputs released. Classic Commander actions now require explicit servo initialization. The new joystick mode defaults to preview and needs a separate calibrated build for live movement.
+- Applied the power flags at the final legacy IK write. Retained platform brownout protection. Reduced serial reporting to 100 ms in classic mode and 150 ms during drive sessions.
+- Removed tracked station credentials and the fixed AP password from the active configuration. Old credentials in history need rotation.
+- Archived the previous main on `archive/v2.0.1` and kept its original version tag and build history.
+
 ## [v2.0.1] - 2026-09-05
 
 ### Changed
@@ -229,7 +238,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   - Direct 1-to-1 port mapping matching original Nano $D_2 \dots D_{13}$ connections to PCA9685 Channels $2 \dots 13$.
 - **Web UI & Embedded Server**:
   - Embedded high-performance, dark-mode cyber robotics Web UI stored directly in flash memory (`PROGMEM`).
-  - **Wi-Fi Station Mode**: Automated connection to local network (`AKR Home`) with mDNS hostname ([`http://arkbot.local`](http://arkbot.local)).
+  - **Wi-Fi Station Mode**: Automated connection to local network (`<local-only>`) with mDNS hostname ([`http://arkbot.local`](http://arkbot.local)).
   - **SoftAP Fallback**: Broadcasts `ARK-BOT-AP` (`192.168.4.1`) when out of home Wi-Fi range.
 - **Visual Kinematics Engine**:
   - Multi-perspective visualization: **3D Isometric**, **Top-Down (Footprint)**, and **Side Elevation**.

@@ -1,12 +1,43 @@
-# ARK-BOT Quadruped Robot Controller
+# ARKBOT 2027
 
-High-performance quadruped robot controller firmware built for the **Seeed Studio XIAO ESP32-C6** with **PCA9685 16-Channel I2C PWM Servo Driver**, **MPU6050 6-Axis IMU (Attitude Director Indicator)**, **0.96" SSD1306 OLED Display**, **LEDC Buzzer**, **Switchable Internal/External Antenna**, and an embedded **Wi-Fi 6 Web UI**.
+**v3.0.0-rc.1** brings the 2027 joystick simulator and the ESP32-C6 walking controller into one repository. Both use the same measured leg geometry, foot order and 20 ms motion step. The new drive mode defaults to preview. The existing Commander and calibration routes can still actuate hardware.
 
-> **System Architecture**: High-efficiency FreeRTOS-powered quadruped controller with dedicated **PCA9685 16-Channel 12-bit I2C PWM driver** (powered at 5V/6V), **MPU6050 6-Axis IMU with 50Hz Complementary Sensor Fusion**, 32-bit RISC-V **XIAO ESP32-C6**, vector **Artificial Horizon** instruments (Web & Python Desktop), live 3D kinematics visualizer, Over-The-Air (OTA) firmware updates, and dual connectivity (USB Serial & Wi-Fi 6).
+![Joystick comparison](ARKBOT_SIM_2027/Joystick%20preview.png)
 
-> 📖 **Developer API Documentation**: For building third-party apps (iOS/Android/Flutter, Web, Python, ROS/ROS2, Node.js), see the complete [**ARK-BOT Developer API Specification (`API.md`)**](file:///Users/amuthesan/Documents/Ark_Technology/ARKBOT/API.md).
+## Run the simulator
 
----
+On macOS, open [Joystick Drive.command](ARKBOT_SIM_2027/Joystick%20Drive.command). The launcher uses Python 3.13 when available. The CAD renderer requires a C++17 compiler. With a Python environment already active, run the following from the project root.
+
+```sh
+cd ARKBOT_SIM_2027
+python -m pip install -r requirements.txt -r requirements-gamepad.txt
+python review/drive.py
+```
+
+- Drag the stick or use W/S for forward and reverse, A/D for steering and Q/E for sideways motion. Space pauses the simulation.
+- [Joystick controls](ARKBOT_SIM_2027/Joystick.md) cover gamepad input and the flat-ground model.
+- [Kinematics and switches](ARKBOT_SIM_2027/README.md) covers the 12 joint controls, XYZ targets and CSV export.
+- [Gait comparison](ARKBOT_SIM_2027/review/README.md) compares the previous controller with the new planner. The legacy joystick gait is adapted for steering. Use `python review/movement.py` to replay the original forward sequence.
+
+## Build and preview on the XIAO ESP32-C6
+
+Run `pio run` from the repository root. The firmware starts with PWM outputs released. The standard build allows joystick preview without a connected servo board. Preview never writes servo pulses. The Python GUI runs independently of the board.
+
+Open **/drive** on the robot and choose **Preview**. The page accepts pointer, touch, keyboard and browser gamepad input. Use a trusted, isolated network. The controller has no user authentication. Enter `ap-key` on USB serial at 115200 baud to see the temporary access point password. Existing station settings are retained in NVS. Use [the API guide](API.md#joystick-drive) for commands, switch configuration and the requirements for a separate live build.
+
+To use the classic Commander, exit joystick drive and explicitly initialize the servos in **/calib** first. Release all outputs before returning to preview. The legacy actions use the previous motion routines and do not use the new foot-contact checks.
+
+## Verification and archives
+
+```sh
+python checks/compare_drive.py
+node checks/page.cjs
+(cd ARKBOT_SIM_2027 && python -m unittest discover -s tests -v)
+```
+
+The checks cover simulated motion, controller timing, switch faults and web input. No physical walking test has been performed. Review [the changes](CHANGELOG.md) and [firmware build notes](firmware_builds/README.md) before working with hardware.
+
+The [archive branch](https://github.com/amuthesan/ARKBOT/tree/archive/v2.0.1) preserves the previous main at `50c6ee4`. The original [v2.0.1 tag](https://github.com/amuthesan/ARKBOT/tree/v2.0.1) remains at `91a878b`. Legacy snapshots contain old network settings. Never reuse those credentials.
 
 ## PCA9685 16-Channel Servo Wiring Guide
 
@@ -72,7 +103,7 @@ The Seeed Studio XIAO ESP32-C6 features an integrated software-controlled RF swi
 ## Web UI & Multi-Page Navigation
  
  1. Power on the robot.
- 2. Ensure your computer/phone is on the same network (**`AKR Home`**) or connect to the fallback SoftAP (**`ARK-BOT-AP`**, Pass: `12345678`).
+ 2. Connect to the configured station network or use the temporary AP credentials from USB serial.
  3. Open your browser:
     - **🎮 Action Commander (Homepage)**: [`http://arkbot.local/`](http://arkbot.local/)
     - **🎯 Visual Kinematics Calibrator**: [`http://arkbot.local/calib`](http://arkbot.local/calib)
